@@ -70,9 +70,13 @@ PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
          speed, per-hit i-frames, boss HP bar, THE HIVE IS SAFE victory
          screen (KEEP PLAYING / TITLE), guaranteed royal spoils, persistent
          bossDefeated flag in save — no respawn after victory.
-[ ] 2.5  Elite/champion variants — small chance an enemy spawns larger with
+[x] 2.5  Elite/champion variants — small chance an enemy spawns larger with
          2x HP/damage and a glowing outline; drops bonus corpse quality
          (breeding from it yields +50%).
+         DONE 2026-07-04: 10% spawn chance, 2x HP/dmg/XP, 1.3x sprite with
+         pulsing violet aura, shimmering elite corpse, +50% on both regen
+         and stat-return breeding (shown in breed menu), elite death cause.
+         Boss corpse counts as elite.
 [ ] 2.6  Pickups from kills: honey droplets, royal jelly drops, rare
          "genetic material" that grants a free +1% to a random stat.
 [ ] 2.7  2-3 new rooms: Abandoned Comb (dark, limited visibility radius),
@@ -181,5 +185,9 @@ PROGRESS LOG
             Verified in-browser: steal -> flee -> kill drops 2 honey;
             escape despawns with popup; no console errors.
             Next up: 2.2 Bee-Eater Bird, 2.5 elites, or 3.6 balance.
+2026-07-04  Done: 2.5 elite variants. Verified in-browser: spawn roll,
+            doubled stats, aura/scale rendering, elite corpse shimmer,
+            breeding math (regen 10 -> 18 vs 12; stat return 7 vs 5).
+            Next up: 2.2 Bee-Eater Bird, 2.6 pickups, or 3.6 balance.
 
 ================================================================================

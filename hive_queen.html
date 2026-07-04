@@ -25,11 +25,14 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
 #titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
 #titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
-#escMenu{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
-#escMenu.visible{display:flex}
-#escMenu .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
-#escMenu .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
-#escMenu .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
+#escMenu,#gameOver{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible,#gameOver.visible{display:flex}
+#escMenu .menu-title,#gameOver .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
+#escMenu .menu-item,#gameOver .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
+#escMenu .menu-item.sel,#gameOver .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
+#gameOver{background:rgba(10,3,2,0.93);z-index:310}
+#deathCause{color:#cc4433;font-size:10px;letter-spacing:2px;margin-bottom:18px}
+#goStats{color:#998844;font-size:10px;letter-spacing:2px;line-height:2;text-align:center;margin-bottom:22px}
 </style>
 </head>
 <body>
@@ -76,6 +79,13 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 <div id="escMenu">
   <div class="menu-title">PAUSED</div>
   <div id="menuItems"></div>
+</div>
+
+<div id="gameOver">
+  <div class="menu-title" style="color:#cc3333">THE QUEEN HAS FALLEN</div>
+  <div id="deathCause"></div>
+  <div id="goStats"></div>
+  <div id="goItems"></div>
 </div>
 
 <script>
@@ -125,7 +135,8 @@ resizeCanvas(); window.addEventListener('resize', resizeCanvas);
 const Bridge = {
   vibrate(ms) { try { if (window.AndroidBridge) window.AndroidBridge.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms) } catch(e) {} },
   save(d) { try { if (window.AndroidBridge) window.AndroidBridge.saveGame(JSON.stringify(d)); else localStorage.setItem('hive_queen_save', JSON.stringify(d)) } catch(e) {} },
-  load() { try { if (window.AndroidBridge) { const d = window.AndroidBridge.loadGame(); return d ? JSON.parse(d) : null } return JSON.parse(localStorage.getItem('hive_queen_save')) } catch(e) { return null } }
+  load() { try { if (window.AndroidBridge) { const d = window.AndroidBridge.loadGame(); return d ? JSON.parse(d) : null } return JSON.parse(localStorage.getItem('hive_queen_save')) } catch(e) { return null } },
+  clear() { try { if (window.AndroidBridge) window.AndroidBridge.saveGame(''); localStorage.removeItem('hive_queen_save') } catch(e) {} }
 };
 
 // ======================== SOUND (procedural, Web Audio) ========================
@@ -1019,8 +1030,8 @@ class Pickup {
   }
   collect() {
     if(!this.alive)return; this.alive=false;
-    if(this.item==='honey'){Game.honey=Math.min(Game.honey+10,Game.maxHoney)}
-    else if(this.item==='royal_jelly'){Game.royalJelly++}
+    if(this.item==='honey'){Game.honey=Math.min(Game.honey+10,Game.maxHoney);if(Game.stats)Game.stats.honey+=10}
+    else if(this.item==='royal_jelly'){Game.royalJelly++;if(Game.stats)Game.stats.jelly++}
     else if(this.item==='heart'){Game.queen.hp=Math.min(Game.queen.hp+1,Game.queen.maxHp)}
     Game.showPopup('+ '+this.item.replace('_',' ').toUpperCase());
     Game.particles.emit(this.x+4,this.y+4,6,C.COLORS.honey,{speed:2,life:15,sz:2});
@@ -1994,6 +2005,7 @@ const Game = {
   update() {
     if(this.paused||!this.running) return;
     this.gameFrame++;
+    if(this.stats)this.stats.frames++;
     const q = this.queen;
 
     // Breed menu intercepts input
@@ -2049,12 +2061,14 @@ const Game = {
           this.particles.emit(px,py,12,C.COLORS.honey,{speed:3,up:2,life:20,sz:2});
           this.showPopup('HARVESTED HONEYCOMB +15');
           Sfx.play('harvest');
+          if(this.stats)this.stats.honey+=15;
         } else {
           this.royalJelly+=3;
           this.particles.emit(px,py,12,'#bb66ff',{speed:3,up:2,life:25,sz:2});
           this.particles.emit(px,py,6,'#dd99ff',{speed:2,up:1,life:15,sz:1});
           this.showPopup('HARVESTED ROYAL JELLY +3');
           Sfx.play('jelly');
+          if(this.stats)this.stats.jelly+=3;
         }
         Bridge.vibrate(15);
       }
@@ -2062,7 +2076,7 @@ const Game = {
 
     // Hazards
     if(Phys.checkHazards(q)&&q.invincible<=0) {
-      const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));q.hp-=hzDmg;q.invincible=C.INVINCIBLE_TIME;const hkx=(Math.random()-0.5)*4,hky=(Math.random()-0.5)*4;q.vx=hkx;q.vy=hky;
+      const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));q.hp-=hzDmg;q.invincible=C.INVINCIBLE_TIME;const hkx=(Math.random()-0.5)*4,hky=(Math.random()-0.5)*4;q.vx=hkx;q.vy=hky;this.lastHit='hazard';
       this.screenShake=10;Bridge.vibrate(80);Sfx.play('hurt');
       this.particles.emit(q.x+7,q.y+q.h,10,'#ff4444',{speed:3,life:20,sz:2});
     }
@@ -2100,11 +2114,12 @@ const Game = {
     // Breeding burst
     for(const c of this.corpses) {
       if(c.breeding&&c.breedTimer>240&&c.alive) {
-        const n=c.dronesInside;
-        for(let i=0;i<Math.min(n,C.DRONE_CAP-this.drones.length);i++){
+        const spawned=Math.min(c.dronesInside,C.DRONE_CAP-this.drones.length);
+        for(let i=0;i<spawned;i++){
           const nd=new Drone(q);nd.x=c.x+8+(Math.random()-0.5)*12;nd.y=c.y+8+(Math.random()-0.5)*8;
           this.drones.push(nd);
         }
+        if(this.stats)this.stats.bred+=Math.max(0,spawned);
         this.particles.emit(c.x+8,c.y+8,15,C.COLORS.honey,{speed:4,up:3,life:25,sz:2});
         this.particles.emit(c.x+8,c.y+8,8,C.COLORS.queenLight,{speed:2,up:1,life:15,sz:1});
         Bridge.vibrate(20); Sfx.play('hatch'); c.alive=false;
@@ -2149,7 +2164,7 @@ const Game = {
       // Contact damage
       if(q.invincible<=0&&Phys.overlap(q.getBounds(),e.getBounds())) {
         const kx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
-        const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));q.hp-=qDmg;q.invincible=C.INVINCIBLE_TIME;const ky=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;q.vx=kx;q.vy=ky;
+        const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));q.hp-=qDmg;q.invincible=C.INVINCIBLE_TIME;const ky=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;q.vx=kx;q.vy=ky;this.lastHit=e.type;
         this.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
         this.particles.emit(q.x+7,q.y+7,8,'#ff4444',{speed:3,life:15,sz:2});
       }
@@ -2210,6 +2225,7 @@ const Game = {
       this.particles.emit(nd.x,nd.y,6,'#eebb33',{speed:2,up:1,life:18,sz:2});
       this.showPopup('+1 DRONE  '+(this.royalJelly>0?'\ud83d\udc8e'+this.royalJelly+' LEFT':'(NO JELLY LEFT)'));
       Bridge.vibrate(12);Sfx.play('hatch');
+      if(this.stats)this.stats.bred++;
     } else if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly<=0) {
       this.showPopup('NO ROYAL JELLY');
     } else if(Input.regenDrone()&&!BreedMenu.active&&this.drones.length>=C.DRONE_CAP) {
@@ -2237,17 +2253,12 @@ const Game = {
     // HUD
     this._updateHUD();
 
-    // Death
+    // Death — the run ends
     if(q.hp<=0) {
       this.particles.emit(q.x+7,q.y+7,30,'#ff4444',{speed:5,life:40,sz:3});
       Bridge.vibrate(200);Sfx.play('death');
-      q.hp=q.maxHp;q.x=15*C.TILE;q.y=10*C.TILE;q.vx=0;q.vy=0;
-      q.attacking=false;q.invincible=60;
-      // Lose some drones
-      const loss=Math.min(5,this.drones.length);
-      for(let i=0;i<loss;i++){if(this.drones.length>0)this.drones.pop()}
-      this.corpses=[];this.pickups=[];
-      this.world.loadRoom('0,0');this.screenShake=15;
+      this._gameOver();
+      return;
     }
 
     // Music: start once audio unlocks, ramp tension with threat level
@@ -2274,12 +2285,34 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:this.drones.filter(d=>d.alive).length,
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
+      run:this.stats,
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
 
+  _gameOver() {
+    this.running=false;
+    Music.stop();
+    Bridge.clear();  // a fallen colony cannot be continued
+    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',hazard:'THE HIVE ITSELF'};
+    const room=this.world.rooms[this.world.curKey];
+    document.getElementById('deathCause').textContent='SLAIN BY '+(names[this.lastHit]||'AN UNKNOWN THREAT')+' IN '+(room&&room.name?room.name.toUpperCase():'THE HIVE');
+    const s=this.stats||{kills:0,bred:0,honey:0,jelly:0,frames:0};
+    const mins=(s.frames/3600)|0, secs=((s.frames/60)|0)%60;
+    document.getElementById('goStats').innerHTML=
+      'INVADERS SLAIN &mdash; '+s.kills+'<br>'+
+      'DRONES BRED &mdash; '+s.bred+'<br>'+
+      'HONEY GATHERED &mdash; '+s.honey+'<br>'+
+      'ROYAL JELLY GATHERED &mdash; '+s.jelly+'<br>'+
+      'ROOMS EXPLORED &mdash; '+(this.queen.visited?this.queen.visited.size:1)+'<br>'+
+      'LEVEL REACHED &mdash; '+this.level+'<br>'+
+      'TIME SURVIVED &mdash; '+mins+':'+String(secs).padStart(2,'0');
+    openGo();
+  },
+
   _killEnemy(e) {
     Sfx.play('enemyDie');
+    if(this.stats)this.stats.kills++;
     this.corpses.push(new Corpse(e.x,e.y,e.type));
     this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
     // Loot
@@ -2481,6 +2514,29 @@ window.addEventListener('keydown',e=>{
 const mb=document.getElementById('btn-menu');
 if(mb)mb.addEventListener('touchstart',e=>{e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc()},{passive:false});
 
+// ======================== GAME OVER ========================
+let goOpen=false, goIdx=0;
+const GO_ITEMS=[
+  {label:'RETRY',fn(){closeGo();startGame(null)}},
+  {label:'RETURN TO TITLE',fn(){closeGo();document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex';refreshContinueBtn()}}
+];
+function openGo(){goOpen=true;goIdx=0;renderGo();document.getElementById('gameOver').classList.add('visible')}
+function closeGo(){goOpen=false;document.getElementById('gameOver').classList.remove('visible')}
+function renderGo(){
+  const c=document.getElementById('goItems');
+  let h='';GO_ITEMS.forEach((it,i)=>{h+=`<div class="menu-item${i===goIdx?' sel':''}" id="go${i}">${it.label}</div>`});
+  c.innerHTML=h;
+  GO_ITEMS.forEach((it,i)=>{document.getElementById('go'+i).onclick=()=>{goIdx=i;it.fn()}});
+}
+function hlGo(){GO_ITEMS.forEach((_,i)=>{const el=document.getElementById('go'+i);if(el)el.className='menu-item'+(i===goIdx?' sel':'')})}
+window.addEventListener('keydown',e=>{
+  if(!goOpen)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.code==='ArrowUp'||e.code==='KeyW'){goIdx=(goIdx-1+GO_ITEMS.length)%GO_ITEMS.length;hlGo();Sfx.play('menuMove')}
+  if(e.code==='ArrowDown'||e.code==='KeyS'){goIdx=(goIdx+1)%GO_ITEMS.length;hlGo();Sfx.play('menuMove')}
+  if(e.code==='Space'||e.code==='Enter'||e.code==='KeyX'){Sfx.play('menuSel');GO_ITEMS[goIdx].fn()}
+},true);
+
 // ======================== TITLE SCREEN ========================
 function refreshContinueBtn(){
   const s=Bridge.load();
@@ -2496,6 +2552,8 @@ function startGame(save){
   Game.maxHoney=100;
   DroneStats.reset();
   q.visited=new Set(['0,0']);
+  Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0};
+  Game.lastHit=null;
   Game.init();
   if(save&&save.v===1){
     try{
@@ -2508,6 +2566,7 @@ function startGame(save){
       const n=Math.max(0,Math.min(save.drones|0,C.DRONE_CAP));
       for(let i=0;i<n;i++)Game.drones.push(new Drone(q));
       q.visited=new Set(save.visited&&save.visited.length?save.visited:['0,0']);
+      if(save.run)Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0,...save.run};
       if(save.room&&Game.world.rooms[save.room]){
         Game.world.loadRoom(save.room);
         q.x=save.x;q.y=save.y;

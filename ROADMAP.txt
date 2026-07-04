@@ -31,9 +31,14 @@ PHASE 1 — CORE POLISH (make what exists feel complete)
          resources, level, drones, room, position, visited). CONTINUE button
          on title screen restores the run. Also fixed: drone double-seed
          (48 -> intended 24) and stale hp > maxHp on new game.
-[ ] 1.5  Game over screen — stats recap (waves survived, enemies killed,
+[x] 1.5  Game over screen — stats recap (waves survived, enemies killed,
          drones bred, resources harvested) + RETRY / TITLE options.
-[ ] 1.6  Death cause message ("Slain by Giant Hornet in the Brood Chamber").
+         DONE 2026-07-04: death now ends the run (was: soft respawn with
+         -5 drones). Overlay with kills/bred/honey/jelly/rooms/level/time,
+         RETRY + RETURN TO TITLE, keyboard + click. Save cleared on death.
+[x] 1.6  Death cause message ("Slain by Giant Hornet in the Brood Chamber").
+         DONE 2026-07-04: tracks last damage source (enemy type or hazard)
+         and current room name.
 [ ] 1.7  Screen shake + hit-stop (2-3 frames) on queen damage and enemy
          kills for combat feel.
 [ ] 1.8  Damage numbers floating off enemies when hit.
@@ -137,5 +142,12 @@ PROGRESS LOG
             Verified in-browser: full save/restore cycle incl. non-default
             room, music start/stop/mute, no console errors.
             Next up: 1.5 (game over screen) or 1.7/1.8 (combat feel).
+2026-07-04  Done: 1.5 + 1.6 (game over screen with run stats recap and
+            death cause; death now ends the run and clears the save —
+            design change from the old soft-respawn). Run stats (kills,
+            drones bred, honey/jelly gathered, time) tracked and persisted
+            through save/continue. Verified both RETRY and RETURN TO TITLE
+            paths in-browser, no console errors.
+            Next up: 1.7 (screen shake + hit-stop) and 1.8 (damage numbers).
 
 ================================================================================

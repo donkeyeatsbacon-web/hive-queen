@@ -51,8 +51,12 @@ PHASE 1 — CORE POLISH (make what exists feel complete)
 --------------------------------------------------------------------------------
 PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
 --------------------------------------------------------------------------------
-[ ] 2.1  New enemy: Robber Bee — fast, steals honey and FLEES with it toward
+[x] 2.1  New enemy: Robber Bee — fast, steals honey and FLEES with it toward
          the room exit; killing it drops the stolen honey.
+         DONE 2026-07-04: Robber class — seeks honeycomb, steals the tile,
+         flees to nearest portal at 1.25x speed carrying a visible honey
+         blob; kill = 2 guaranteed honey drops, escape = honey gone.
+         Spawned in Honey Stores (x2), Pollen Vaults, Deep Comb.
 [ ] 2.2  New enemy: Bee-Eater Bird shadow — periodic dive-bomb attack that
          telegraphs with a shadow circle, snatches a drone if it connects.
 [ ] 2.3  New enemy: Zombie Fly (Apocephalus) — infects a corpse; if you don't
@@ -171,5 +175,11 @@ PROGRESS LOG
             PLAYING, no respawn after victory (incl. via CONTINUE).
             Next up: 2.1 Robber Bee, or balance pass 3.6 (the nest is
             brutal — drones melt fast in there; may be intended).
+2026-07-04  Done: 2.1 Robber Bee. Also fixed a pre-existing crash: Game.draw
+            referenced `q` before its declaration (TDZ) in the corpse
+            [SPACE] prompt — any corpse on screen killed the render loop.
+            Verified in-browser: steal -> flee -> kill drops 2 honey;
+            escape despawns with popup; no console errors.
+            Next up: 2.2 Bee-Eater Bird, 2.5 elites, or 3.6 balance.
 
 ================================================================================

@@ -1157,8 +1157,115 @@ Enemy.TYPES = {
   wasp:   {hp:2, speed:1.4, damage:1, flying:true,  xp:10, loot:['honey'], targetRes:true},
   mite:   {hp:6, speed:0.3, damage:1, flying:false, xp:18, loot:['royal_jelly'], targetRes:true},
   moth:   {hp:1, speed:0.9, damage:1, flying:true,  xp:8,  loot:['honey'], targetRes:true},
-  beetle: {hp:3, speed:0.5, damage:1, flying:false, xp:12, loot:['honey','honey'], targetRes:true}
+  beetle: {hp:3, speed:0.5, damage:1, flying:false, xp:12, loot:['honey','honey'], targetRes:true},
+  robber: {hp:2, speed:1.5, damage:1, flying:true,  xp:15, loot:[], targetRes:false}
 };
+
+// ======================== ROBBER BEE ========================
+// Beelines for honeycomb, steals it, and flees to a portal with the loot.
+// Kill it before it escapes to get the honey back.
+class Robber extends Enemy {
+  constructor(d) {
+    super({...d, type:'robber'});
+    this.carrying=false;
+  }
+  _nearestTile(room, wanted) {
+    const rW=room.rw||C.ROOM_W, rH=room.rh||C.ROOM_H;
+    let best=null, bd=1e9;
+    for(let ty=0;ty<rH;ty++)for(let tx=0;tx<rW;tx++){
+      if(room.tiles[ty][tx]===wanted){
+        const dd=Math.hypot(tx*C.TILE+8-this.x-8, ty*C.TILE+8-this.y-8);
+        if(dd<bd){bd=dd;best={tx,ty,dist:dd}}
+      }
+    }
+    return best;
+  }
+  update() {
+    if(!this.alive)return;
+    this.frame++;
+    if(this.hitTimer>0)this.hitTimer--;
+    if(this.invincible>0)this.invincible--;
+    const room=Game.world.rooms[Game.world.curKey];
+    if(!room)return;
+    const q=Game.queen;
+    let tx=0,ty=0,moving=false;
+    if(this.carrying){
+      // Flee to the nearest portal with the loot
+      const portal=this._nearestTile(room,10);
+      if(portal){
+        tx=portal.tx*C.TILE+8-this.x-8;ty=portal.ty*C.TILE+8-this.y-8;moving=true;
+        if(portal.dist<10){
+          // Escaped with the honey
+          this.alive=false;
+          Game.particles.emit(this.x+8,this.y+8,10,'#ffcc44',{speed:2,life:15,sz:2});
+          Game.showPopup('THE THIEF ESCAPED WITH YOUR HONEY!');
+          return;
+        }
+      }
+    } else if(this.aggro && Math.hypot(q.x+7-this.x-8,q.y+7-this.y-8)<200){
+      // Stung — fights back like anything else
+      tx=q.x+7-this.x-8;ty=q.y+7-this.y-8;moving=true;
+    } else {
+      // Hunt the nearest honeycomb
+      const comb=this._nearestTile(room,4);
+      if(comb){
+        tx=comb.tx*C.TILE+8-this.x-8;ty=comb.ty*C.TILE+8-this.y-8;moving=true;
+        if(comb.dist<8){
+          room.tiles[comb.ty][comb.tx]=0;
+          this.carrying=true;
+          Game.particles.emit(comb.tx*C.TILE+8,comb.ty*C.TILE+8,10,'#ffcc44',{speed:3,up:1,life:18,sz:2});
+          Game.showPopup('A ROBBER BEE STOLE HONEY!');
+          Sfx.play('pickup');
+        }
+      }
+    }
+    if(moving){
+      const d=Math.hypot(tx,ty)||1;
+      const spd=this.speed*(this.carrying?1.25:1);
+      this.x+=(tx/d)*spd;
+      this.y+=(ty/d)*spd+Math.sin(this.frame*0.15)*0.3;
+    } else {
+      // Nothing to steal — mill around
+      this.x+=this.dir*this.speed*0.5;
+      this.y+=Math.sin(this.frame*0.05)*0.4;
+      if(this.x<=this.patrolL)this.dir=1;
+      if(this.x>=this.patrolR)this.dir=-1;
+    }
+    // Wall collision
+    const etx1=((this.x+2)/C.TILE)|0,etx2=((this.x+this.w-2)/C.TILE)|0;
+    const ety1=((this.y+2)/C.TILE)|0,ety2=((this.y+this.h-2)/C.TILE)|0;
+    for(let wy=ety1;wy<=ety2;wy++)for(let wx=etx1;wx<=etx2;wx++){
+      if(Phys.solid(wx,wy)){
+        const cx=wx*C.TILE+8,cy=wy*C.TILE+8,ex=this.x+8,ey=this.y+8;
+        if(Math.abs(ex-cx)>Math.abs(ey-cy)){this.x+=(ex<cx?-1:1)*2;this.dir*=-1}
+        else this.y+=(ey<cy?-1:1)*2;
+      }
+    }
+  }
+  draw(c) {
+    if(!this.alive)return;
+    if(this.hitTimer>0&&this.hitTimer%4<2)return;
+    c.save();c.translate(this.x|0,this.y|0);
+    // Wings
+    const wf=Math.sin(this.frame*0.9)*2;
+    c.globalAlpha=0.5;c.fillStyle='#ccddee';
+    c.fillRect(1,3+wf,5,3);c.fillRect(10,3-wf,5,3);
+    c.globalAlpha=1;
+    // Dark raider body with a single dirty-gold band
+    c.fillStyle='#1a1208';c.fillRect(3,5,10,8);
+    c.fillStyle='#8a6a1a';c.fillRect(3,8,10,2);
+    // Head + red eyes
+    c.fillStyle='#241a08';c.fillRect(5,2,6,4);
+    c.fillStyle='#dd3322';c.fillRect(5,3,2,2);c.fillRect(9,3,2,2);
+    // Carried honey blob
+    if(this.carrying){
+      const bob=Math.sin(this.frame*0.2);
+      c.fillStyle='#ffcc44';c.fillRect(4,13+bob,8,5);
+      c.fillStyle='#ffee88';c.fillRect(6,14+bob,4,3);
+    }
+    c.restore();
+  }
+}
 
 // ======================== BOSS: THE HORNET QUEEN ========================
 class Boss extends Enemy {
@@ -1365,6 +1472,7 @@ const World = {
     this.curKey = key;
     Game.enemies = r.enemies ? r.enemies.map(e => {
       if(e.boss) return Game.bossDefeated ? null : new Boss({...e});
+      if(e.type==='robber') return new Robber({...e});
       return new Enemy({...e});
     }).filter(Boolean) : [];
     Game.projectiles = []; Game.corpses = []; Game.pickups = [];
@@ -1514,7 +1622,9 @@ function buildRooms() {
       {type:'wasp',x:600,y:160,patrolL:400,patrolR:780},
       {type:'moth',x:400,y:80,patrolL:200,patrolR:600},
       {type:'beetle',x:240,y:360,patrolL:120,patrolR:480},
-      {type:'mite',x:600,y:380,patrolL:440,patrolR:780}
+      {type:'mite',x:600,y:380,patrolL:440,patrolR:780},
+      {type:'robber',x:760,y:80,patrolL:560,patrolR:840},
+      {type:'robber',x:120,y:400,patrolL:80,patrolR:360}
     ],
     transitions: [
       {portalX:3,portalY:15,target:'0,0',spawnX:45*C.TILE,spawnY:16*C.TILE},
@@ -1657,7 +1767,8 @@ function buildRooms() {
       {type:'wasp',x:280,y:100,patrolL:100,patrolR:720},
       {type:'moth',x:640,y:140,patrolL:360,patrolR:780},
       {type:'hornet',x:480,y:200,patrolL:200,patrolR:740},
-      {type:'wasp',x:160,y:380,patrolL:60,patrolR:440}
+      {type:'wasp',x:160,y:380,patrolL:60,patrolR:440},
+      {type:'robber',x:700,y:420,patrolL:440,patrolR:760}
     ],
     transitions: [
       {portalX:26,portalY:3,target:'0,0',spawnX:25*C.TILE,spawnY:27*C.TILE},
@@ -1901,7 +2012,8 @@ function buildRooms() {
       {type:'mite',x:120,y:340,patrolL:80,patrolR:340},
       {type:'mite',x:540,y:340,patrolL:380,patrolR:680},
       {type:'moth',x:300,y:160,patrolL:120,patrolR:560},
-      {type:'beetle',x:480,y:200,patrolL:280,patrolR:620}
+      {type:'beetle',x:480,y:200,patrolL:280,patrolR:620},
+      {type:'robber',x:620,y:120,patrolL:400,patrolR:700}
     ],
     transitions: [
       {portalX:24,portalY:3,target:'1,0',spawnX:28*C.TILE,spawnY:25*C.TILE}
@@ -2456,7 +2568,7 @@ const Game = {
     this.running=false;
     Music.stop();
     Bridge.clear();  // a fallen colony cannot be continued
-    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',hornetQueen:'THE HORNET QUEEN',hazard:'THE HIVE ITSELF'};
+    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',robber:'A ROBBER BEE',hornetQueen:'THE HORNET QUEEN',hazard:'THE HIVE ITSELF'};
     const room=this.world.rooms[this.world.curKey];
     document.getElementById('deathCause').textContent='SLAIN BY '+(names[this.lastHit]||'AN UNKNOWN THREAT')+' IN '+(room&&room.name?room.name.toUpperCase():'THE HIVE');
     document.getElementById('goStats').innerHTML=this._recapHTML();
@@ -2492,6 +2604,12 @@ const Game = {
     }
     this.corpses.push(new Corpse(e.x,e.y,e.type));
     this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
+    // A robber killed mid-heist drops the stolen honey — guaranteed
+    if(e.carrying){
+      this.pickups.push(new Pickup(e.x+2,e.y,'honey'));
+      this.pickups.push(new Pickup(e.x+10,e.y+4,'honey'));
+      this.showPopup('HONEY RECOVERED!');
+    }
     // Loot
     const loot = e.loot||['honey'];
     loot.forEach((item,i) => {
@@ -2532,6 +2650,7 @@ const Game = {
 
   draw() {
     const c=ctx;
+    const q=this.queen;
     c.fillStyle=C.COLORS.bg;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
     c.save();
     if(this.screenShake>0)c.translate((Math.random()-0.5)*this.screenShake,(Math.random()-0.5)*this.screenShake);
@@ -2576,7 +2695,6 @@ const Game = {
     this.drones.forEach(d=>Spr.drone(c,d));
 
     // Queen
-    const q=this.queen;
     if(q.invincible<=0||q.invincible%4<2) Spr.queen(c,q,this.gameFrame);
     // Desperate mode aura
     if(q.desperate) {

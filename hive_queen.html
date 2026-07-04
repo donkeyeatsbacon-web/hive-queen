@@ -767,7 +767,9 @@ const BreedMenu = {
     const isRegen = stat === 'regen';
     const col = this.emergency ? '#f44' : this.colors[this.statIdx];
     const eliteMul = (this.corpse&&this.corpse.elite) ? 1.5 : 1;  // elite corpses breed richer
-    const returnCount = isRegen ? Math.round(this.count * DroneStats.count * eliteMul) : Math.floor((this.count / 2) * eliteMul);
+    // Stat-upgrade returns scale with Yield: half the yield multiplier (base 120% -> 60% return)
+    const yieldFrac = Math.min(0.9, DroneStats.count / 2);
+    const returnCount = isRegen ? Math.round(this.count * DroneStats.count * eliteMul) : Math.floor(this.count * yieldFrac * eliteMul);
     // Increase stat (skip for regen)
     if (!isRegen) DroneStats[stat] += 0.01 * this.count;
     // Pay the cost: ALL drones consumed
@@ -874,7 +876,8 @@ const BreedMenu = {
           c.fillText(sel ? 'breed new drones' : '', px + pw - 14, sy + 2);
         } else {
           const cur = DroneStats[this.stats[i]];
-          c.fillText(Math.round(cur*100) + '%' + (sel && this.stats[i]!=='count' ? '  (half return)' : ''), px + pw - 14, sy + 2);
+          const retPct = Math.round(Math.min(0.9, DroneStats.count/2) * ((this.corpse&&this.corpse.elite)?1.5:1) * 100);
+          c.fillText(Math.round(cur*100) + '%' + (sel && this.stats[i]!=='count' ? '  ('+retPct+'% return)' : ''), px + pw - 14, sy + 2);
         }
       }
       c.textAlign = 'center';
@@ -891,7 +894,10 @@ const BreedMenu = {
       c.fillStyle = '#887744';
       c.font = '7px monospace';
       if (isRegen) c.fillText('invest drones to breed', W/2, py+27);
-      else c.fillText('all spent, half return after incubation', W/2, py+27);
+      else {
+        const retPct2 = Math.round(Math.min(0.9, DroneStats.count/2) * ((this.corpse&&this.corpse.elite)?1.5:1) * 100);
+        c.fillText('all spent, '+retPct2+'% return after incubation', W/2, py+27);
+      }
 
       // Count display
       c.font = 'bold 14px monospace';
@@ -1201,7 +1207,7 @@ class Enemy {
   }
   getBounds() { return {x:this.x+2,y:this.y+3,w:this.w-4,h:this.h-3} }
   hit(d) {
-    if(this.invincible>0)return false;
+    if(!this.alive||this.invincible>0)return false;  // dead enemies absorb no hits (prevents double-kill credit)
     this.hp-=d;this.hitTimer=20;if(this.hp<=0)this.alive=false;return true;
   }
 }
@@ -1609,7 +1615,7 @@ class Boss extends Enemy {
     if(n>0){Sfx.play('hatch');Game.showPopup('THE HORNET QUEEN CALLS HER BROOD!')}
   }
   hit(d) {
-    if(this.invincible>0)return false;
+    if(!this.alive||this.invincible>0)return false;
     this.hp-=d;this.hitTimer=12;this.invincible=6;  // brief i-frames so swarms don't melt her
     if(this.hp<=0)this.alive=false;
     return true;
@@ -2238,13 +2244,10 @@ function buildRooms() {
       {boss:true,type:'hornetQueen',x:448,y:304,patrolL:0,patrolR:0},
       {type:'hornet',x:300,y:160,patrolL:120,patrolR:780},
       {type:'hornet',x:700,y:280,patrolL:380,patrolR:880},
-      {type:'hornet',x:480,y:480,patrolL:200,patrolR:780},
       {type:'wasp',x:200,y:120,patrolL:80,patrolR:560},
       {type:'wasp',x:780,y:160,patrolL:540,patrolR:920},
-      {type:'wasp',x:380,y:240,patrolL:200,patrolR:660},
       {type:'wasp',x:560,y:380,patrolL:340,patrolR:840},
       {type:'mite',x:200,y:540,patrolL:80,patrolR:480},
-      {type:'mite',x:740,y:540,patrolL:480,patrolR:880},
       {type:'beetle',x:460,y:580,patrolL:240,patrolR:680}
     ],
     transitions: [
@@ -3174,7 +3177,7 @@ function startGame(save){
   Sfx.play('fanfare');
   document.getElementById('titleScreen').style.display='none';
   const q=Game.queen;
-  q.maxHp=5;q.hp=5;q.x=10*C.TILE;q.y=16*C.TILE;q.vx=0;q.vy=0;
+  q.maxHp=6;q.hp=6;q.x=10*C.TILE;q.y=16*C.TILE;q.vx=0;q.vy=0;
   Game.drones=[];  // Game.init() seeds the starting 24
   Game.honey=50;Game.royalJelly=0;Game.level=1;Game.xp=0;Game.xpNext=25;
   Game.maxHoney=100;

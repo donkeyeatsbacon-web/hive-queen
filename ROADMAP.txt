@@ -114,9 +114,19 @@ PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
          +10% yield, etc.). Needs 1.4 (save system) first.
 [ ] 3.5  Difficulty modes on title screen: Worker (easy), Queen (normal),
          Empress (hard — more enemies, half corpse duration).
-[ ] 3.6  Balance pass: the half-drones-return upgrade cost is punishing
+[~] 3.6  Balance pass: the half-drones-return upgrade cost is punishing
          early; consider scaling return rate with Yield stat. Playtest
          wave 10+ endless scaling.
+         FIRST PASS 2026-07-04 (needs human playtest to close):
+         - Fixed double-kill bug: Enemy.hit ignored alive=false, so
+           overlapping drones re-killed dead enemies -> duplicate corpses,
+           kills, and XP (phantom level-ups were masking difficulty).
+         - Stat-upgrade returns now scale with Yield: floor(count *
+           yield/2), capped 90% (base 120% yield -> 60% return, was 50%).
+           Breed menu shows the live %.
+         - Wasp Nest escort trimmed 10 -> 7 (removed 1 hornet/wasp/mite).
+         - Queen base HP 5 -> 6 (compensates for lost phantom heals).
+         - Note: README stat table still says "half return" (see 5.6).
 
 --------------------------------------------------------------------------------
 PHASE 4 — UX & ACCESSIBILITY
@@ -209,5 +219,11 @@ PROGRESS LOG
             an infected corpse cures it (no zombie). No console errors.
             Phase 2 remaining: 2.6 pickups, 2.7 new rooms, 2.8 jelly
             spending. Then 3.6 balance pass is overdue.
+2026-07-04  Balance first pass (3.6, marked [~]): 15-room survivability
+            audit -> found + fixed double-kill/XP-inflation bug, breed
+            returns now yield-scaled (60% base, 90% cap), Wasp Nest escort
+            trimmed, queen base HP 6. Honey Stores now clears with drones
+            to spare; deep rooms remain deadly for a passive queen (fine —
+            players dodge). NEEDS HUMAN PLAYTEST before closing 3.6.
 
 ================================================================================

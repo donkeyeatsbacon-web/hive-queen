@@ -39,9 +39,14 @@ PHASE 1 — CORE POLISH (make what exists feel complete)
 [x] 1.6  Death cause message ("Slain by Giant Hornet in the Brood Chamber").
          DONE 2026-07-04: tracks last damage source (enemy type or hazard)
          and current room name.
-[ ] 1.7  Screen shake + hit-stop (2-3 frames) on queen damage and enemy
+[x] 1.7  Screen shake + hit-stop (2-3 frames) on queen damage and enemy
          kills for combat feel.
-[ ] 1.8  Damage numbers floating off enemies when hit.
+         DONE 2026-07-04: 3-frame hit-stop on queen damage, 2-frame on
+         kills, shake on kills (shake on queen damage already existed).
+[x] 1.8  Damage numbers floating off enemies when hit.
+         DONE 2026-07-04: Game.addFloat — rising, fading world-space text.
+         Drone hits (yellow), stinger (cyan/red desperate), queen damage
+         (red -N), heals (+1 green, +1 MAX cyan).
 
 --------------------------------------------------------------------------------
 PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
@@ -149,5 +154,11 @@ PROGRESS LOG
             through save/continue. Verified both RETRY and RETURN TO TITLE
             paths in-browser, no console errors.
             Next up: 1.7 (screen shake + hit-stop) and 1.8 (damage numbers).
+2026-07-04  Done: 1.7 + 1.8 (hit-stop, kill shake, floating damage/heal
+            numbers). PHASE 1 COMPLETE except 1.5-adjacent nice-to-haves.
+            Verified in-browser: hit-stop freezes exactly N frames, floats
+            rise/fade/expire, kill effects fire, no console errors.
+            Next up: Phase 2 — 2.4 Hornet Queen boss, or 2.1-2.3 new
+            enemies first.
 
 ================================================================================

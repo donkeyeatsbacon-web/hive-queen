@@ -1032,7 +1032,7 @@ class Pickup {
     if(!this.alive)return; this.alive=false;
     if(this.item==='honey'){Game.honey=Math.min(Game.honey+10,Game.maxHoney);if(Game.stats)Game.stats.honey+=10}
     else if(this.item==='royal_jelly'){Game.royalJelly++;if(Game.stats)Game.stats.jelly++}
-    else if(this.item==='heart'){Game.queen.hp=Math.min(Game.queen.hp+1,Game.queen.maxHp)}
+    else if(this.item==='heart'){Game.queen.hp=Math.min(Game.queen.hp+1,Game.queen.maxHp);Game.addFloat(Game.queen.x+7,Game.queen.y-4,'+1','#4f8')}
     Game.showPopup('+ '+this.item.replace('_',' ').toUpperCase());
     Game.particles.emit(this.x+4,this.y+4,6,C.COLORS.honey,{speed:2,life:15,sz:2});
     Bridge.vibrate(10);Sfx.play('pickup');
@@ -2004,9 +2004,16 @@ const Game = {
 
   update() {
     if(this.paused||!this.running) return;
+    if(this.hitStop>0){this.hitStop--;return}  // brief freeze on big hits
     this.gameFrame++;
     if(this.stats)this.stats.frames++;
     const q = this.queen;
+
+    // Floating combat text
+    if(this.floats){
+      this.floats.forEach(f=>{f.y+=f.vy;f.vy*=0.92;f.life--});
+      this.floats=this.floats.filter(f=>f.life>0);
+    }
 
     // Breed menu intercepts input
     if(BreedMenu.active) {
@@ -2057,7 +2064,7 @@ const Game = {
         const px=qtx*C.TILE+8,py=qty*C.TILE+8;
         if(qTile===4) {
           this.honey=Math.min(this.honey+15,this.maxHoney);
-          if(q.hp<q.maxHp){q.hp++;q.hp=Math.min(q.hp,q.maxHp)}
+          if(q.hp<q.maxHp){q.hp++;q.hp=Math.min(q.hp,q.maxHp);this.addFloat(q.x+7,q.y-4,'+1','#4f8')}
           this.particles.emit(px,py,12,C.COLORS.honey,{speed:3,up:2,life:20,sz:2});
           this.showPopup('HARVESTED HONEYCOMB +15');
           Sfx.play('harvest');
@@ -2077,6 +2084,7 @@ const Game = {
     // Hazards
     if(Phys.checkHazards(q)&&q.invincible<=0) {
       const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));q.hp-=hzDmg;q.invincible=C.INVINCIBLE_TIME;const hkx=(Math.random()-0.5)*4,hky=(Math.random()-0.5)*4;q.vx=hkx;q.vy=hky;this.lastHit='hazard';
+      this.hitStop=3;this.addFloat(q.x+7,q.y-4,'-'+hzDmg,'#f44');
       this.screenShake=10;Bridge.vibrate(80);Sfx.play('hurt');
       this.particles.emit(q.x+7,q.y+q.h,10,'#ff4444',{speed:3,life:20,sz:2});
     }
@@ -2140,6 +2148,7 @@ const Game = {
             e.aggro=true;
             this.particles.emit(d.x,d.y,5,'#0cf',{speed:3,life:12,sz:2});
             Bridge.vibrate(10);Sfx.play('droneHit');
+            this.addFloat(e.x+8,e.y,droneDmg,'#fd4');
             if(!e.alive) this._killEnemy(e);
           }
         }
@@ -2153,6 +2162,7 @@ const Game = {
           if(e.hit(stingerDmg)){
             this.screenShake = q.desperate ? 6 : 4;
             Bridge.vibrate(q.desperate ? 40 : 25);Sfx.play('hitEnemy');
+            this.addFloat(e.x+8,e.y-2,stingerDmg,q.desperate?'#f66':'#0ef');
             const col = q.desperate ? '#f44' : '#0ef';
             this.particles.emit(e.x+8,e.y+8, q.desperate?12:8, col,{speed:3,life:15,sz:2});
             if(q.desperate) this.particles.emit(e.x+8,e.y+8,6,'#fa0',{speed:2,up:1,life:10,sz:1});
@@ -2165,6 +2175,7 @@ const Game = {
       if(q.invincible<=0&&Phys.overlap(q.getBounds(),e.getBounds())) {
         const kx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
         const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));q.hp-=qDmg;q.invincible=C.INVINCIBLE_TIME;const ky=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;q.vx=kx;q.vy=ky;this.lastHit=e.type;
+        this.hitStop=3;this.addFloat(q.x+7,q.y-4,'-'+qDmg,'#f44');
         this.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
         this.particles.emit(q.x+7,q.y+7,8,'#ff4444',{speed:3,life:15,sz:2});
       }
@@ -2202,8 +2213,8 @@ const Game = {
         this.particles.emit(d.x,d.y,4,'#0af',{speed:2,up:1,life:12,sz:2});
         this.particles.emit(q.x+7,q.y+7,6,'#0cf',{speed:1,up:2,life:15,sz:2});
         d.alive=false;this.drones.splice(idx,1);
-        if(q.hp<q.maxHp){q.hp++;this.particles.emit(q.x+7,q.y+7,4,'#0f8',{speed:2,up:2,life:15,sz:2})}
-        else{q.maxHp++;q.hp++;this.particles.emit(q.x+7,q.y+7,8,'#0ff',{speed:3,up:3,life:20,sz:2})}
+        if(q.hp<q.maxHp){q.hp++;this.particles.emit(q.x+7,q.y+7,4,'#0f8',{speed:2,up:2,life:15,sz:2});this.addFloat(q.x+7,q.y-4,'+1','#4f8')}
+        else{q.maxHp++;q.hp++;this.particles.emit(q.x+7,q.y+7,8,'#0ff',{speed:3,up:3,life:20,sz:2});this.addFloat(q.x+7,q.y-4,'+1 MAX','#0ff')}
         Bridge.vibrate(15);Sfx.play('consume');
       }
     }
@@ -2290,6 +2301,10 @@ const Game = {
     });
   },
 
+  addFloat(x,y,txt,col) {
+    (this.floats||(this.floats=[])).push({x,y,txt:String(txt),col,life:38,vy:-0.7});
+  },
+
   _gameOver() {
     this.running=false;
     Music.stop();
@@ -2313,6 +2328,8 @@ const Game = {
   _killEnemy(e) {
     Sfx.play('enemyDie');
     if(this.stats)this.stats.kills++;
+    this.hitStop=Math.max(this.hitStop||0,2);
+    this.screenShake=Math.max(this.screenShake,3);
     this.corpses.push(new Corpse(e.x,e.y,e.type));
     this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
     // Loot
@@ -2428,6 +2445,17 @@ const Game = {
     }
 
     this.particles.draw(c);
+
+    // Floating combat text (world space)
+    if(this.floats&&this.floats.length){
+      c.font='bold 7px monospace';c.textAlign='center';
+      this.floats.forEach(f=>{
+        c.globalAlpha=f.life<12?f.life/12:1;
+        c.fillStyle='#000';c.fillText(f.txt,(f.x|0)+1,(f.y|0)+1);
+        c.fillStyle=f.col;c.fillText(f.txt,f.x|0,f.y|0);
+      });
+      c.globalAlpha=1;
+    }
 
     c.restore(); // end camera transform
 
@@ -2554,6 +2582,7 @@ function startGame(save){
   q.visited=new Set(['0,0']);
   Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0};
   Game.lastHit=null;
+  Game.floats=[];Game.hitStop=0;
   Game.init();
   if(save&&save.v===1){
     try{

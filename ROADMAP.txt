@@ -11,13 +11,17 @@ difference to how finished the game feels.
 --------------------------------------------------------------------------------
 PHASE 1 — CORE POLISH (make what exists feel complete)
 --------------------------------------------------------------------------------
-[ ] 1.1  Sound effects (Web Audio API, procedural — no asset files needed,
+[x] 1.1  Sound effects (Web Audio API, procedural — no asset files needed,
          keeps the single-file architecture). Priority sounds: stinger hit,
          drone attack, enemy death, harvest, breed/hatch, queen damage,
          menu navigation, wave complete.
+         DONE 2026-07-04: Sfx module, 19 procedural sounds wired into all
+         game events (combat, harvest, breeding, menus, portals, death).
 [ ] 1.2  Background music — simple procedural hive-hum / ambient loop with
          intensity that rises when enemies aggro the queen.
-[ ] 1.3  Mute toggle in the ESC menu (persist preference to localStorage).
+[x] 1.3  Mute toggle in the ESC menu (persist preference to localStorage).
+         DONE 2026-07-04: SOUND ON/OFF item in ESC menu, persists to
+         localStorage key 'hive_queen_muted'.
 [ ] 1.4  Wire up the save/load system. Storage.save()/Storage.load() exist
          at lines ~126-127 but are NEVER CALLED. Save on wave complete and
          room transition; add CONTINUE option to the title screen.
@@ -94,10 +98,10 @@ PHASE 4 — UX & ACCESSIBILITY
 --------------------------------------------------------------------------------
 PHASE 5 — TECHNICAL HEALTH
 --------------------------------------------------------------------------------
-[ ] 5.1  Rename file to hive_queen.html (README references that name;
-         "(1)" suffix suggests a duplicate download).
-[ ] 5.2  Put the project under git (currently not a repository) so we can
-         track changes safely as we expand.
+[x] 5.1  Rename file to hive_queen.html (README references that name;
+         "(1)" suffix suggests a duplicate download).  DONE 2026-07-04.
+[x] 5.2  Put the project under git (currently not a repository) so we can
+         track changes safely as we expand.  DONE 2026-07-04.
 [ ] 5.3  Frame-rate independence: verify update logic uses delta time, not
          raw rAF ticks (breeding is measured in frames — 240 frames = ~4s
          only at 60fps; 120Hz monitors will halve incubation time).
@@ -115,5 +119,10 @@ PHASE 5 — TECHNICAL HEALTH
 PROGRESS LOG
 --------------------------------------------------------------------------------
 2026-07-03  Roadmap created. No items started yet.
+2026-07-04  Done: 5.1 (file renamed), 5.2 (git repo initialized),
+            1.1 (procedural SFX engine, 19 sounds, all events wired),
+            1.3 (mute toggle in ESC menu, persisted). Verified in-browser:
+            no console errors, all sound generators run, gameplay clean.
+            Next up: 1.2 (ambient music) or 1.4 (wire up save/load).
 
 ================================================================================

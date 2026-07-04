@@ -127,6 +127,81 @@ const Bridge = {
   load() { try { if (window.AndroidBridge) { const d = window.AndroidBridge.loadGame(); return d ? JSON.parse(d) : null } return JSON.parse(localStorage.getItem('hive_queen_save')) } catch(e) { return null } }
 };
 
+// ======================== SOUND (procedural, Web Audio) ========================
+const Sfx = {
+  ctx: null, master: null, muted: false, _last: {},
+  init() {
+    try { this.muted = localStorage.getItem('hive_queen_muted') === '1' } catch(e) {}
+    const unlock = () => {
+      if (!this.ctx) {
+        try {
+          this.ctx = new (window.AudioContext || window.webkitAudioContext)();
+          this.master = this.ctx.createGain();
+          this.master.gain.value = 0.5;
+          this.master.connect(this.ctx.destination);
+        } catch(e) {}
+      }
+      if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    };
+    ['keydown','touchstart','mousedown'].forEach(ev => window.addEventListener(ev, unlock));
+  },
+  setMuted(m) {
+    this.muted = m;
+    try { localStorage.setItem('hive_queen_muted', m ? '1' : '0') } catch(e) {}
+  },
+  // Single oscillator tone with pitch sweep + exponential fade
+  _tone(type, f0, f1, dur, vol, delay) {
+    const t = this.ctx.currentTime + (delay || 0);
+    const o = this.ctx.createOscillator(), g = this.ctx.createGain();
+    o.type = type; o.frequency.setValueAtTime(f0, t);
+    if (f1 !== f0) o.frequency.exponentialRampToValueAtTime(Math.max(1, f1), t + dur);
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + dur + 0.02);
+  },
+  // Band-passed noise burst (impacts, whooshes)
+  _hiss(dur, vol, freq, delay) {
+    const t = this.ctx.currentTime + (delay || 0);
+    const n = (this.ctx.sampleRate * dur) | 0;
+    const buf = this.ctx.createBuffer(1, n, this.ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const f = this.ctx.createBiquadFilter(); f.type = 'bandpass'; f.frequency.value = freq; f.Q.value = 0.8;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(f); f.connect(g); g.connect(this.master); src.start(t); src.stop(t + dur);
+  },
+  play(name) {
+    if (!this.ctx || this.muted) return;
+    const now = performance.now();
+    if (this._last[name] && now - this._last[name] < 40) return; // anti-stack throttle
+    this._last[name] = now;
+    const s = this.sounds[name];
+    if (s) { try { s.call(this) } catch(e) {} }
+  },
+  sounds: {
+    sting()      { this._tone('square', 900, 300, 0.07, 0.12) },
+    stingBig()   { this._tone('sawtooth', 500, 80, 0.12, 0.18); this._hiss(0.08, 0.12, 900) },
+    hitEnemy()   { this._tone('triangle', 250, 60, 0.08, 0.22); this._hiss(0.05, 0.15, 1800) },
+    droneHit()   { this._tone('square', 1400, 900, 0.03, 0.05) },
+    enemyDie()   { this._tone('sawtooth', 400, 50, 0.22, 0.18); this._hiss(0.15, 0.14, 700, 0.02) },
+    hurt()       { this._tone('square', 160, 40, 0.2, 0.25); this._hiss(0.12, 0.18, 400) },
+    harvest()    { this._tone('sine', 520, 520, 0.07, 0.14); this._tone('sine', 780, 780, 0.09, 0.14, 0.07) },
+    jelly()      { this._tone('sine', 800, 800, 0.06, 0.11); this._tone('sine', 1200, 1200, 0.06, 0.11, 0.06); this._tone('sine', 1600, 1600, 0.08, 0.11, 0.12) },
+    pickup()     { this._tone('square', 660, 990, 0.07, 0.1) },
+    hatch()      { this._tone('sine', 300, 900, 0.14, 0.13); this._tone('sine', 400, 1100, 0.14, 0.1, 0.07) },
+    breed()      { this._tone('triangle', 200, 500, 0.2, 0.16); this._hiss(0.1, 0.06, 500, 0.05) },
+    consume()    { this._tone('sine', 500, 150, 0.16, 0.14) },
+    portal()     { this._tone('sine', 200, 800, 0.35, 0.12); this._hiss(0.35, 0.1, 600) },
+    menuMove()   { this._tone('square', 700, 700, 0.025, 0.04) },
+    menuSel()    { this._tone('square', 880, 1100, 0.06, 0.07) },
+    menuOpen()   { this._tone('sine', 400, 700, 0.09, 0.09) },
+    menuClose()  { this._tone('sine', 700, 400, 0.09, 0.09) },
+    death()      { this._tone('sawtooth', 300, 40, 0.7, 0.22); this._hiss(0.4, 0.15, 300, 0.05) },
+    fanfare()    { const n = [523, 659, 784, 1047]; n.forEach((f, i) => this._tone('triangle', f, f, 0.12, 0.13, i * 0.09)) }
+  }
+};
+Sfx.init();
+
 // ======================== INPUT ========================
 const Input = {
   keys: {}, jp: {}, jr: {},
@@ -572,6 +647,7 @@ const BreedMenu = {
     this.count = Math.max(1, Math.ceil(maxDrones / 2));
     this.maxCount = maxDrones;
     this.statIdx = 0;
+    Sfx.play('menuOpen');
   },
 
   close() { this.active = false; this.corpse = null; this.emergency = false; },
@@ -581,15 +657,15 @@ const BreedMenu = {
   _onKey(code) {
     if (!this.active) return;
     if (this.phase === 'stat') {
-      if (code==='ArrowUp'||code==='KeyW') this.statIdx = (this.statIdx - 1 + 8) % 8;
-      else if (code==='ArrowDown'||code==='KeyS') this.statIdx = (this.statIdx + 1) % 8;
-      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') this.phase = 'count';
-      else if (code==='Escape') this.close();
+      if (code==='ArrowUp'||code==='KeyW') { this.statIdx = (this.statIdx - 1 + 8) % 8; Sfx.play('menuMove') }
+      else if (code==='ArrowDown'||code==='KeyS') { this.statIdx = (this.statIdx + 1) % 8; Sfx.play('menuMove') }
+      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') { this.phase = 'count'; Sfx.play('menuSel') }
+      else if (code==='Escape') { this.close(); Sfx.play('menuClose') }
     } else if (this.phase === 'count') {
-      if (code==='ArrowLeft'||code==='KeyA') this.count = Math.max(1, this.count - 1);
-      else if (code==='ArrowRight'||code==='KeyD') this.count = Math.min(this.maxCount, this.count + 1);
+      if (code==='ArrowLeft'||code==='KeyA') { this.count = Math.max(1, this.count - 1); Sfx.play('menuMove') }
+      else if (code==='ArrowRight'||code==='KeyD') { this.count = Math.min(this.maxCount, this.count + 1); Sfx.play('menuMove') }
       else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') this.confirm();
-      else if (code==='Escape') this.phase = 'stat';
+      else if (code==='Escape') { this.phase = 'stat'; Sfx.play('menuMove') }
     }
   },
 
@@ -646,6 +722,8 @@ const BreedMenu = {
       Game.particles.emit(this.corpse.x+8, this.corpse.y+10, 10, col, {speed:2,up:1,life:15,sz:2});
     }
     Bridge.vibrate(20);
+    Sfx.play('breed');
+    if (this.emergency) Sfx.play('hurt');
     this.close();
   },
 
@@ -890,7 +968,7 @@ class Pickup {
     else if(this.item==='heart'){Game.queen.hp=Math.min(Game.queen.hp+1,Game.queen.maxHp)}
     Game.showPopup('+ '+this.item.replace('_',' ').toUpperCase());
     Game.particles.emit(this.x+4,this.y+4,6,C.COLORS.honey,{speed:2,life:15,sz:2});
-    Bridge.vibrate(10);
+    Bridge.vibrate(10);Sfx.play('pickup');
   }
   draw(c) {
     if(!this.alive)return;
@@ -1059,6 +1137,7 @@ const Waves = {
       this.betweenWaves = true;
       this.betweenTimer = 360;
       Game.showPopup('WAVE '+this.current+' COMPLETE!');
+      Sfx.play('fanfare');
       Game.particles.emit(Game.queen.x+7,Game.queen.y+7,20,C.COLORS.queenLight,{speed:4,up:3,life:30,sz:2});
       Bridge.vibrate(50);
       // Bonus
@@ -1105,7 +1184,7 @@ const World = {
     if(ptx>=0&&ptx<(room.rw||C.ROOM_W)&&pty>=0&&pty<(room.rh||C.ROOM_H)&&room.tiles[pty][ptx]===10) {
       for(const tr of room.transitions) {
         if(tr.portalX===ptx&&tr.portalY===pty) {
-          this.transitioning=true; this.transTarget=tr; this.transAlpha=0; return;
+          this.transitioning=true; this.transTarget=tr; this.transAlpha=0; Sfx.play('portal'); return;
         }
       }
     }
@@ -1913,11 +1992,13 @@ const Game = {
           if(q.hp<q.maxHp){q.hp++;q.hp=Math.min(q.hp,q.maxHp)}
           this.particles.emit(px,py,12,C.COLORS.honey,{speed:3,up:2,life:20,sz:2});
           this.showPopup('HARVESTED HONEYCOMB +15');
+          Sfx.play('harvest');
         } else {
           this.royalJelly+=3;
           this.particles.emit(px,py,12,'#bb66ff',{speed:3,up:2,life:25,sz:2});
           this.particles.emit(px,py,6,'#dd99ff',{speed:2,up:1,life:15,sz:1});
           this.showPopup('HARVESTED ROYAL JELLY +3');
+          Sfx.play('jelly');
         }
         Bridge.vibrate(15);
       }
@@ -1926,7 +2007,7 @@ const Game = {
     // Hazards
     if(Phys.checkHazards(q)&&q.invincible<=0) {
       const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));q.hp-=hzDmg;q.invincible=C.INVINCIBLE_TIME;const hkx=(Math.random()-0.5)*4,hky=(Math.random()-0.5)*4;q.vx=hkx;q.vy=hky;
-      this.screenShake=10;Bridge.vibrate(80);
+      this.screenShake=10;Bridge.vibrate(80);Sfx.play('hurt');
       this.particles.emit(q.x+7,q.y+q.h,10,'#ff4444',{speed:3,life:20,sz:2});
     }
 
@@ -1945,11 +2026,11 @@ const Game = {
         const fx=q.facing>0?q.x+q.w+4:q.x-6;
         this.particles.emit(fx,q.y+8,8,'#f44',{speed:3,up:0.5,life:12,sz:2});
         this.particles.emit(fx,q.y+10,4,'#fa0',{speed:2,life:8,sz:1});
-        Bridge.vibrate(20);
+        Bridge.vibrate(20);Sfx.play('stingBig');
       } else {
         q.attackTimer=12;q.attackCooldown=22;
         this.particles.emit(q.facing>0?q.x+q.w+2:q.x-4,q.y+10,4,'#0cf',{speed:2,life:8,sz:1});
-        Bridge.vibrate(10);
+        Bridge.vibrate(10);Sfx.play('sting');
       }
     }
     if(q.attackTimer>0)q.attackTimer--;else q.attacking=false;
@@ -1970,7 +2051,7 @@ const Game = {
         }
         this.particles.emit(c.x+8,c.y+8,15,C.COLORS.honey,{speed:4,up:3,life:25,sz:2});
         this.particles.emit(c.x+8,c.y+8,8,C.COLORS.queenLight,{speed:2,up:1,life:15,sz:1});
-        Bridge.vibrate(20); c.alive=false;
+        Bridge.vibrate(20); Sfx.play('hatch'); c.alive=false;
       }
     }
 
@@ -1987,7 +2068,7 @@ const Game = {
           if(e.hit(droneDmg)){
             e.aggro=true;
             this.particles.emit(d.x,d.y,5,'#0cf',{speed:3,life:12,sz:2});
-            Bridge.vibrate(10);
+            Bridge.vibrate(10);Sfx.play('droneHit');
             if(!e.alive) this._killEnemy(e);
           }
         }
@@ -2000,7 +2081,7 @@ const Game = {
           const stingerDmg = q.desperate ? Math.max(4, Math.round(4*DroneStats.queenAtk)) : Math.max(2, Math.round(2*DroneStats.queenAtk));
           if(e.hit(stingerDmg)){
             this.screenShake = q.desperate ? 6 : 4;
-            Bridge.vibrate(q.desperate ? 40 : 25);
+            Bridge.vibrate(q.desperate ? 40 : 25);Sfx.play('hitEnemy');
             const col = q.desperate ? '#f44' : '#0ef';
             this.particles.emit(e.x+8,e.y+8, q.desperate?12:8, col,{speed:3,life:15,sz:2});
             if(q.desperate) this.particles.emit(e.x+8,e.y+8,6,'#fa0',{speed:2,up:1,life:10,sz:1});
@@ -2013,7 +2094,7 @@ const Game = {
       if(q.invincible<=0&&Phys.overlap(q.getBounds(),e.getBounds())) {
         const kx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
         const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));q.hp-=qDmg;q.invincible=C.INVINCIBLE_TIME;const ky=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;q.vx=kx;q.vy=ky;
-        this.screenShake=8;Bridge.vibrate(80);
+        this.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
         this.particles.emit(q.x+7,q.y+7,8,'#ff4444',{speed:3,life:15,sz:2});
       }
     });
@@ -2052,7 +2133,7 @@ const Game = {
         d.alive=false;this.drones.splice(idx,1);
         if(q.hp<q.maxHp){q.hp++;this.particles.emit(q.x+7,q.y+7,4,'#0f8',{speed:2,up:2,life:15,sz:2})}
         else{q.maxHp++;q.hp++;this.particles.emit(q.x+7,q.y+7,8,'#0ff',{speed:3,up:3,life:20,sz:2})}
-        Bridge.vibrate(15);
+        Bridge.vibrate(15);Sfx.play('consume');
       }
     }
 
@@ -2072,7 +2153,7 @@ const Game = {
       this.particles.emit(q.x+7,q.y+7,12,'#bb66ff',{speed:3,up:2,life:22,sz:2});
       this.particles.emit(nd.x,nd.y,6,'#eebb33',{speed:2,up:1,life:18,sz:2});
       this.showPopup('+1 DRONE  '+(this.royalJelly>0?'\ud83d\udc8e'+this.royalJelly+' LEFT':'(NO JELLY LEFT)'));
-      Bridge.vibrate(12);
+      Bridge.vibrate(12);Sfx.play('hatch');
     } else if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly<=0) {
       this.showPopup('NO ROYAL JELLY');
     } else if(Input.regenDrone()&&!BreedMenu.active&&this.drones.length>=C.DRONE_CAP) {
@@ -2103,7 +2184,7 @@ const Game = {
     // Death
     if(q.hp<=0) {
       this.particles.emit(q.x+7,q.y+7,30,'#ff4444',{speed:5,life:40,sz:3});
-      Bridge.vibrate(200);
+      Bridge.vibrate(200);Sfx.play('death');
       q.hp=q.maxHp;q.x=15*C.TILE;q.y=10*C.TILE;q.vx=0;q.vy=0;
       q.attacking=false;q.invincible=60;
       // Lose some drones
@@ -2119,6 +2200,7 @@ const Game = {
   },
 
   _killEnemy(e) {
+    Sfx.play('enemyDie');
     this.corpses.push(new Corpse(e.x,e.y,e.type));
     this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
     // Loot
@@ -2298,13 +2380,14 @@ let escOpen=false, escIdx=0;
 const ESC_ITEMS=[
   {label:'RESUME',fn(){closeEsc()}},
   {label:'RESTART ROOM',fn(){closeEsc();const q=Game.queen;q.hp=q.maxHp;q.vx=0;q.vy=0;q.attacking=false;Game.world.loadRoom(Game.world.curKey)}},
+  {label(){return 'SOUND: '+(Sfx.muted?'OFF':'ON')},fn(){Sfx.setMuted(!Sfx.muted);renderEsc();if(!Sfx.muted)Sfx.play('menuSel')}},
   {label:'RETURN TO TITLE',fn(){closeEsc();Game.running=false;document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex'}}
 ];
-function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc()}
-function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible')}
+function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc();Sfx.play('menuOpen')}
+function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible');Sfx.play('menuClose')}
 function renderEsc(){
   const c=document.getElementById('menuItems');
-  let h='';ESC_ITEMS.forEach((it,i)=>{h+=`<div class="menu-item${i===escIdx?' sel':''}" id="mi${i}">${it.label}</div>`});
+  let h='';ESC_ITEMS.forEach((it,i)=>{h+=`<div class="menu-item${i===escIdx?' sel':''}" id="mi${i}">${typeof it.label==='function'?it.label():it.label}</div>`});
   c.innerHTML=h;
   ESC_ITEMS.forEach((it,i)=>{document.getElementById('mi'+i).onclick=()=>{escIdx=i;it.fn()}});
 }
@@ -2312,15 +2395,16 @@ function hlEsc(){ESC_ITEMS.forEach((_,i)=>{const el=document.getElementById('mi'
 window.addEventListener('keydown',e=>{
   if(e.code==='Escape'){e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
   if(escOpen){e.preventDefault();e.stopPropagation();
-    if(e.code==='ArrowUp'||e.code==='KeyW'){escIdx=(escIdx-1+ESC_ITEMS.length)%ESC_ITEMS.length;hlEsc()}
-    if(e.code==='ArrowDown'||e.code==='KeyS'){escIdx=(escIdx+1)%ESC_ITEMS.length;hlEsc()}
-    if(e.code==='Space'||e.code==='Enter'){ESC_ITEMS[escIdx].fn()}}
+    if(e.code==='ArrowUp'||e.code==='KeyW'){escIdx=(escIdx-1+ESC_ITEMS.length)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}
+    if(e.code==='ArrowDown'||e.code==='KeyS'){escIdx=(escIdx+1)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}
+    if(e.code==='Space'||e.code==='Enter'){Sfx.play('menuSel');ESC_ITEMS[escIdx].fn()}}
 },true);
 const mb=document.getElementById('btn-menu');
 if(mb)mb.addEventListener('touchstart',e=>{e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc()},{passive:false});
 
 // ======================== TITLE SCREEN ========================
 document.getElementById('startBtn').onclick=()=>{
+  Sfx.play('fanfare');
   document.getElementById('titleScreen').style.display='none';
   Game.queen.hp=Game.queen.maxHp;Game.queen.x=10*C.TILE;Game.queen.y=16*C.TILE;
   Game.drones=[];for(let i=0;i<24;i++)Game.drones.push(new Drone(Game.queen));

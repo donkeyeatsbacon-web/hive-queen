@@ -57,10 +57,15 @@ PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
          telegraphs with a shadow circle, snatches a drone if it connects.
 [ ] 2.3  New enemy: Zombie Fly (Apocephalus) — infects a corpse; if you don't
          use the corpse in time it reanimates as a hostile drone.
-[ ] 2.4  Proper boss: Hornet Queen in the Wasp Nest chamber (room 5,0 is
+[x] 2.4  Proper boss: Hornet Queen in the Wasp Nest chamber (room 5,0 is
          already "boss-style" but has no boss). Multi-phase: spawns wasp
          adds, charge attack, enrage below 30% HP. Victory = win condition
          or unlock for a deeper hive tier.
+         DONE 2026-07-04: 32x32 Boss class, 60 HP, 3 phases, telegraphed
+         charge (walls interrupt it), wasp summons (cap 5), enrage aura +
+         speed, per-hit i-frames, boss HP bar, THE HIVE IS SAFE victory
+         screen (KEEP PLAYING / TITLE), guaranteed royal spoils, persistent
+         bossDefeated flag in save — no respawn after victory.
 [ ] 2.5  Elite/champion variants — small chance an enemy spawns larger with
          2x HP/damage and a glowing outline; drops bonus corpse quality
          (breeding from it yields +50%).
@@ -160,5 +165,11 @@ PROGRESS LOG
             rise/fade/expire, kill effects fire, no console errors.
             Next up: Phase 2 — 2.4 Hornet Queen boss, or 2.1-2.3 new
             enemies first.
+2026-07-04  Done: 2.4 Hornet Queen boss — the game now has a win condition.
+            Verified in-browser: full state machine (chase/telegraph/
+            charge), summons, phase transitions, victory flow, KEEP
+            PLAYING, no respawn after victory (incl. via CONTINUE).
+            Next up: 2.1 Robber Bee, or balance pass 3.6 (the nest is
+            brutal — drones melt fast in there; may be intended).
 
 ================================================================================

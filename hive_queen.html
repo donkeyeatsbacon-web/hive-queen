@@ -25,14 +25,16 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
 #titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
 #titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
-#escMenu,#gameOver{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
-#escMenu.visible,#gameOver.visible{display:flex}
-#escMenu .menu-title,#gameOver .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
-#escMenu .menu-item,#gameOver .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
-#escMenu .menu-item.sel,#gameOver .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
+#escMenu,#gameOver,#victory{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible,#gameOver.visible,#victory.visible{display:flex}
+#escMenu .menu-title,#gameOver .menu-title,#victory .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
+#escMenu .menu-item,#gameOver .menu-item,#victory .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
+#escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #gameOver{background:rgba(10,3,2,0.93);z-index:310}
+#victory{background:rgba(8,6,1,0.93);z-index:310}
 #deathCause{color:#cc4433;font-size:10px;letter-spacing:2px;margin-bottom:18px}
-#goStats{color:#998844;font-size:10px;letter-spacing:2px;line-height:2;text-align:center;margin-bottom:22px}
+#goStats,#vicStats{color:#998844;font-size:10px;letter-spacing:2px;line-height:2;text-align:center;margin-bottom:22px}
+#vicSub{color:#cc9922;font-size:10px;letter-spacing:2px;margin-bottom:18px}
 </style>
 </head>
 <body>
@@ -86,6 +88,13 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div id="deathCause"></div>
   <div id="goStats"></div>
   <div id="goItems"></div>
+</div>
+
+<div id="victory">
+  <div class="menu-title" style="color:#ffcc22">THE HIVE IS SAFE</div>
+  <div id="vicSub">THE HORNET QUEEN IS SLAIN</div>
+  <div id="vicStats"></div>
+  <div id="vicItems"></div>
 </div>
 
 <script>
@@ -210,6 +219,8 @@ const Sfx = {
     menuOpen()   { this._tone('sine', 400, 700, 0.09, 0.09) },
     menuClose()  { this._tone('sine', 700, 400, 0.09, 0.09) },
     death()      { this._tone('sawtooth', 300, 40, 0.7, 0.22); this._hiss(0.4, 0.15, 300, 0.05) },
+    bossRoar()   { this._tone('sawtooth', 90, 35, 0.5, 0.25); this._tone('square', 60, 30, 0.5, 0.15, 0.05); this._hiss(0.4, 0.12, 200, 0.1) },
+    bossCharge() { this._tone('sawtooth', 200, 700, 0.15, 0.18); this._hiss(0.2, 0.15, 1200) },
     fanfare()    { const n = [523, 659, 784, 1047]; n.forEach((f, i) => this._tone('triangle', f, f, 0.12, 0.13, i * 0.09)) }
   }
 };
@@ -1149,6 +1160,125 @@ Enemy.TYPES = {
   beetle: {hp:3, speed:0.5, damage:1, flying:false, xp:12, loot:['honey','honey'], targetRes:true}
 };
 
+// ======================== BOSS: THE HORNET QUEEN ========================
+class Boss extends Enemy {
+  constructor(d) {
+    super({...d, type:'hornetQueen'});
+    this.w=32;this.h=32;
+    this.hp=60;this.maxHp=60;
+    this.damage=2;this.speed=0.7;this.flying=true;
+    this.xpValue=150;this.loot=[];this.targetRes=false;this.aggro=true;
+    this.isBoss=true;
+    this.state='chase';   // chase → telegraph → charge → chase
+    this.stateTimer=0;this.chargeVX=0;this.chargeVY=0;
+    this.summonTimer=240;this.chargeTimer=300;
+  }
+  phase() { const f=this.hp/this.maxHp; return f>0.6?1:f>0.3?2:3 }
+  update() {
+    if(!this.alive)return;
+    this.frame++;
+    if(this.hitTimer>0)this.hitTimer--;
+    if(this.invincible>0)this.invincible--;
+    const ph=this.phase();
+    const q=Game.queen;
+    const bx=this.x+16,by=this.y+16;
+    const dx=q.x+7-bx,dy=q.y+7-by,dist=Math.hypot(dx,dy)||1;
+    if(this.state==='chase'){
+      this.damage=2;
+      const spd=this.speed*(ph===3?1.6:ph===2?1.2:1);
+      this.x+=(dx/dist)*spd;
+      this.y+=(dy/dist)*spd+Math.sin(this.frame*0.05)*0.4;
+      this.chargeTimer--;this.summonTimer--;
+      if(this.chargeTimer<=0){
+        this.state='telegraph';this.stateTimer=ph===3?28:45;
+        Sfx.play('bossRoar');
+      } else if(this.summonTimer<=0) this._summon(ph);
+    } else if(this.state==='telegraph'){
+      this.stateTimer--;
+      this.x+=(Math.random()-0.5)*1.6;  // quivering wind-up
+      if(this.stateTimer<=0){
+        this.state='charge';this.stateTimer=22;
+        const v=ph===3?5.2:4.2;
+        this.chargeVX=(dx/dist)*v;this.chargeVY=(dy/dist)*v;
+        Sfx.play('bossCharge');
+      }
+    } else {  // charge
+      this.damage=3;this.stateTimer--;
+      this.x+=this.chargeVX;this.y+=this.chargeVY;
+      Game.particles.emit(bx,by,2,'#f80',{speed:1,life:10,sz:2});
+      if(this.stateTimer<=0){this.state='chase';this.chargeTimer=ph===3?150:280}
+    }
+    // Wall collision — push out, and a wall ends a charge
+    const etx1=((this.x+4)/C.TILE)|0,etx2=((this.x+this.w-4)/C.TILE)|0;
+    const ety1=((this.y+4)/C.TILE)|0,ety2=((this.y+this.h-4)/C.TILE)|0;
+    for(let ty=ety1;ty<=ety2;ty++)for(let tx=etx1;tx<=etx2;tx++){
+      if(Phys.solid(tx,ty)){
+        const cx=tx*C.TILE+8,cy=ty*C.TILE+8,ex=this.x+16,ey=this.y+16;
+        if(Math.abs(ex-cx)>Math.abs(ey-cy))this.x+=(ex<cx?-1:1)*2;
+        else this.y+=(ey<cy?-1:1)*2;
+        if(this.state==='charge'){this.state='chase';this.chargeTimer=this.phase()===3?150:280;Game.screenShake=6;Sfx.play('hitEnemy')}
+      }
+    }
+  }
+  _summon(ph) {
+    this.summonTimer=ph>=2?260:320;
+    const alive=Game.enemies.filter(e=>e.alive&&e.summoned).length;
+    const n=Math.min(ph===2?3:2, 5-alive);
+    for(let i=0;i<n;i++){
+      const a=new Enemy({type:'wasp',
+        x:this.x+16+(Math.random()-0.5)*48, y:this.y+16+(Math.random()-0.5)*48,
+        patrolL:this.x-100, patrolR:this.x+100});
+      a.summoned=true;a.aggro=true;
+      Game.enemies.push(a);
+      Game.particles.emit(a.x+8,a.y+8,10,'#ffcc00',{speed:3,life:18,sz:2});
+    }
+    if(n>0){Sfx.play('hatch');Game.showPopup('THE HORNET QUEEN CALLS HER BROOD!')}
+  }
+  hit(d) {
+    if(this.invincible>0)return false;
+    this.hp-=d;this.hitTimer=12;this.invincible=6;  // brief i-frames so swarms don't melt her
+    if(this.hp<=0)this.alive=false;
+    return true;
+  }
+  getBounds() { return {x:this.x+4,y:this.y+6,w:24,h:22} }
+  draw(c) {
+    if(!this.alive)return;
+    if(this.hitTimer>0&&this.hitTimer%4<2)return;
+    const ph=this.phase();
+    c.save();c.translate(this.x|0,this.y|0);
+    // Enrage aura
+    if(ph===3){
+      const pulse=Math.sin(this.frame*0.2)*0.15+0.25;
+      c.globalAlpha=pulse;c.fillStyle='#f22';
+      c.beginPath();c.arc(16,16,20,0,Math.PI*2);c.fill();
+      c.globalAlpha=1;
+    }
+    // Wings (flap)
+    const wf=Math.sin(this.frame*0.8)*3;
+    c.globalAlpha=0.5;c.fillStyle='#ccddee';
+    c.fillRect(1,6+wf,10,5);c.fillRect(21,6-wf,10,5);
+    c.globalAlpha=1;
+    // Abdomen — orange/black banding
+    c.fillStyle='#2a1a08';c.fillRect(8,14,16,16);
+    c.fillStyle=ph===3?'#ff5522':'#ee8811';
+    c.fillRect(8,16,16,3);c.fillRect(8,22,16,3);c.fillRect(8,27,16,2);
+    // Stinger
+    c.fillStyle='#111';c.fillRect(14,30,4,2);
+    // Thorax + head
+    c.fillStyle='#3a2410';c.fillRect(10,8,12,8);
+    c.fillStyle='#4a2c10';c.fillRect(11,2,10,8);
+    // Eyes
+    c.fillStyle=this.state==='telegraph'?'#ff2200':'#ffaa00';
+    c.fillRect(12,4,3,3);c.fillRect(17,4,3,3);
+    // Mandibles
+    c.fillStyle='#221100';c.fillRect(10,7,3,2);c.fillRect(19,7,3,2);
+    // Crown
+    c.fillStyle='#ffcc22';
+    c.fillRect(12,0,2,2);c.fillRect(15,0,2,3);c.fillRect(18,0,2,2);
+    c.restore();
+  }
+}
+
 // ======================== WAVE SYSTEM ========================
 const Waves = {
   current: 0, timer: 0, spawnTimer: 0, active: false,
@@ -1233,9 +1363,13 @@ const World = {
   loadRoom(key) {
     const r = this.rooms[key]; if(!r) return;
     this.curKey = key;
-    Game.enemies = r.enemies ? r.enemies.map(e => new Enemy({...e})) : [];
+    Game.enemies = r.enemies ? r.enemies.map(e => {
+      if(e.boss) return Game.bossDefeated ? null : new Boss({...e});
+      return new Enemy({...e});
+    }).filter(Boolean) : [];
     Game.projectiles = []; Game.corpses = []; Game.pickups = [];
     Game.queen.visited.add(key);
+    if(Game.enemies.some(e=>e.isBoss)){Game.showPopup('THE HORNET QUEEN STIRS...');Sfx.play('bossRoar')}
     document.getElementById('roomDisplay').textContent = r.name.toUpperCase();
     // Reset drone positions
     Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.state='orbit' });
@@ -1716,7 +1850,8 @@ function buildRooms() {
       return 0;
     }),
     enemies: [
-      // BOSS-ish — heavy wasp/hornet presence
+      // THE HORNET QUEEN — the hive's nemesis
+      {boss:true,type:'hornetQueen',x:448,y:304,patrolL:0,patrolR:0},
       {type:'hornet',x:300,y:160,patrolL:120,patrolR:780},
       {type:'hornet',x:700,y:280,patrolL:380,patrolR:880},
       {type:'hornet',x:480,y:480,patrolL:200,patrolR:780},
@@ -2277,7 +2412,7 @@ const Game = {
       if(!Music.playing) Music.start();
       const en=this.enemies.filter(e=>e.alive);
       const ag=en.filter(e=>e.aggro).length;
-      Music.setIntensity(en.length*0.06 + ag*0.2 + (q.hp<=2?0.35:0));
+      Music.setIntensity(en.length*0.06 + ag*0.2 + (q.hp<=2?0.35:0) + (en.some(e=>e.isBoss)?0.6:0));
     }
 
     // Autosave every ~5 seconds
@@ -2296,7 +2431,7 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:this.drones.filter(d=>d.alive).length,
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
-      run:this.stats,
+      run:this.stats, bossDefeated:!!this.bossDefeated,
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
@@ -2305,24 +2440,37 @@ const Game = {
     (this.floats||(this.floats=[])).push({x,y,txt:String(txt),col,life:38,vy:-0.7});
   },
 
-  _gameOver() {
-    this.running=false;
-    Music.stop();
-    Bridge.clear();  // a fallen colony cannot be continued
-    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',hazard:'THE HIVE ITSELF'};
-    const room=this.world.rooms[this.world.curKey];
-    document.getElementById('deathCause').textContent='SLAIN BY '+(names[this.lastHit]||'AN UNKNOWN THREAT')+' IN '+(room&&room.name?room.name.toUpperCase():'THE HIVE');
+  _recapHTML() {
     const s=this.stats||{kills:0,bred:0,honey:0,jelly:0,frames:0};
     const mins=(s.frames/3600)|0, secs=((s.frames/60)|0)%60;
-    document.getElementById('goStats').innerHTML=
-      'INVADERS SLAIN &mdash; '+s.kills+'<br>'+
+    return 'INVADERS SLAIN &mdash; '+s.kills+'<br>'+
       'DRONES BRED &mdash; '+s.bred+'<br>'+
       'HONEY GATHERED &mdash; '+s.honey+'<br>'+
       'ROYAL JELLY GATHERED &mdash; '+s.jelly+'<br>'+
       'ROOMS EXPLORED &mdash; '+(this.queen.visited?this.queen.visited.size:1)+'<br>'+
       'LEVEL REACHED &mdash; '+this.level+'<br>'+
       'TIME SURVIVED &mdash; '+mins+':'+String(secs).padStart(2,'0');
+  },
+
+  _gameOver() {
+    this.running=false;
+    Music.stop();
+    Bridge.clear();  // a fallen colony cannot be continued
+    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',hornetQueen:'THE HORNET QUEEN',hazard:'THE HIVE ITSELF'};
+    const room=this.world.rooms[this.world.curKey];
+    document.getElementById('deathCause').textContent='SLAIN BY '+(names[this.lastHit]||'AN UNKNOWN THREAT')+' IN '+(room&&room.name?room.name.toUpperCase():'THE HIVE');
+    document.getElementById('goStats').innerHTML=this._recapHTML();
     openGo();
+  },
+
+  _victory() {
+    this.running=false;
+    Music.stop();
+    this.bossDefeated=true;
+    this._saveGame();  // victory is worth keeping
+    Sfx.play('fanfare');
+    document.getElementById('vicStats').innerHTML=this._recapHTML();
+    openVic();
   },
 
   _killEnemy(e) {
@@ -2330,6 +2478,18 @@ const Game = {
     if(this.stats)this.stats.kills++;
     this.hitStop=Math.max(this.hitStop||0,2);
     this.screenShake=Math.max(this.screenShake,3);
+    if(e.isBoss){
+      // Guaranteed royal spoils, a big corpse, and the crown
+      this.corpses.push(new Corpse(e.x+8,e.y+8,e.type));
+      ['royal_jelly','royal_jelly','royal_jelly','honey','honey','heart'].forEach((item,i)=>{
+        this.pickups.push(new Pickup(e.x+4+(i%3)*10,e.y+8+((i/3)|0)*10,item));
+      });
+      this.particles.emit(e.x+16,e.y+16,40,'#ffcc22',{speed:5,up:2,life:40,sz:3});
+      this.addXP(e.xpValue);
+      this.hitStop=8;this.screenShake=12;
+      this._victory();
+      return;
+    }
     this.corpses.push(new Corpse(e.x,e.y,e.type));
     this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
     // Loot
@@ -2463,6 +2623,20 @@ const Game = {
     const vig=c.createRadialGradient(C.VIEW_W/2,C.VIEW_H/2,C.VIEW_W*0.35,C.VIEW_W/2,C.VIEW_H/2,C.VIEW_W*0.7);
     vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(0,0,0,0.5)');
     c.fillStyle=vig;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
+
+    // Boss HP bar (screen space)
+    const boss=this.enemies.find(e=>e.alive&&e.isBoss);
+    if(boss){
+      const bw=180,bx=(C.VIEW_W-bw)/2,by=8;
+      c.fillStyle='rgba(0,0,0,0.65)';c.fillRect(bx-3,by-3,bw+6,12);
+      c.fillStyle='#441111';c.fillRect(bx,by,bw,6);
+      c.fillStyle=boss.phase()===3?'#ff3322':'#ee8811';
+      c.fillRect(bx,by,Math.max(0,bw*boss.hp/boss.maxHp),6);
+      c.strokeStyle='#886622';c.lineWidth=1;c.strokeRect(bx-0.5,by-0.5,bw+1,7);
+      c.font='bold 7px monospace';c.textAlign='center';
+      c.fillStyle=boss.phase()===3?'#ff6655':'#ffcc88';
+      c.fillText(boss.phase()===3?'HORNET QUEEN — ENRAGED':'HORNET QUEEN',C.VIEW_W/2,by+16);
+    }
     c.restore();
 
     // Breed menu overlay
@@ -2565,6 +2739,29 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'||e.code==='Enter'||e.code==='KeyX'){Sfx.play('menuSel');GO_ITEMS[goIdx].fn()}
 },true);
 
+// ======================== VICTORY ========================
+let vicOpen=false, vicIdx=0;
+const VIC_ITEMS=[
+  {label:'KEEP PLAYING',fn(){closeVic();Game.running=true;Music.start()}},
+  {label:'RETURN TO TITLE',fn(){closeVic();document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex';refreshContinueBtn()}}
+];
+function openVic(){vicOpen=true;vicIdx=0;renderVic();document.getElementById('victory').classList.add('visible')}
+function closeVic(){vicOpen=false;document.getElementById('victory').classList.remove('visible')}
+function renderVic(){
+  const c=document.getElementById('vicItems');
+  let h='';VIC_ITEMS.forEach((it,i)=>{h+=`<div class="menu-item${i===vicIdx?' sel':''}" id="vic${i}">${it.label}</div>`});
+  c.innerHTML=h;
+  VIC_ITEMS.forEach((it,i)=>{document.getElementById('vic'+i).onclick=()=>{vicIdx=i;it.fn()}});
+}
+function hlVic(){VIC_ITEMS.forEach((_,i)=>{const el=document.getElementById('vic'+i);if(el)el.className='menu-item'+(i===vicIdx?' sel':'')})}
+window.addEventListener('keydown',e=>{
+  if(!vicOpen)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.code==='ArrowUp'||e.code==='KeyW'){vicIdx=(vicIdx-1+VIC_ITEMS.length)%VIC_ITEMS.length;hlVic();Sfx.play('menuMove')}
+  if(e.code==='ArrowDown'||e.code==='KeyS'){vicIdx=(vicIdx+1)%VIC_ITEMS.length;hlVic();Sfx.play('menuMove')}
+  if(e.code==='Space'||e.code==='Enter'||e.code==='KeyX'){Sfx.play('menuSel');VIC_ITEMS[vicIdx].fn()}
+},true);
+
 // ======================== TITLE SCREEN ========================
 function refreshContinueBtn(){
   const s=Bridge.load();
@@ -2583,6 +2780,7 @@ function startGame(save){
   Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0};
   Game.lastHit=null;
   Game.floats=[];Game.hitStop=0;
+  Game.bossDefeated=false;
   Game.init();
   if(save&&save.v===1){
     try{
@@ -2596,6 +2794,7 @@ function startGame(save){
       for(let i=0;i<n;i++)Game.drones.push(new Drone(q));
       q.visited=new Set(save.visited&&save.visited.length?save.visited:['0,0']);
       if(save.run)Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0,...save.run};
+      Game.bossDefeated=!!save.bossDefeated;
       if(save.room&&Game.world.rooms[save.room]){
         Game.world.loadRoom(save.room);
         q.x=save.x;q.y=save.y;

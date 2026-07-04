@@ -1,0 +1,119 @@
+================================================================================
+HIVE QUEEN — EXPANSION & IMPROVEMENT ROADMAP
+================================================================================
+Created: 2026-07-03
+Game file: hive_queen(1).html (~2,350 lines, single-file HTML5 canvas game)
+
+How to use this file: mark items [x] when done, [~] when in progress.
+Each phase is roughly ordered by priority — Phase 1 items make the biggest
+difference to how finished the game feels.
+
+--------------------------------------------------------------------------------
+PHASE 1 — CORE POLISH (make what exists feel complete)
+--------------------------------------------------------------------------------
+[ ] 1.1  Sound effects (Web Audio API, procedural — no asset files needed,
+         keeps the single-file architecture). Priority sounds: stinger hit,
+         drone attack, enemy death, harvest, breed/hatch, queen damage,
+         menu navigation, wave complete.
+[ ] 1.2  Background music — simple procedural hive-hum / ambient loop with
+         intensity that rises when enemies aggro the queen.
+[ ] 1.3  Mute toggle in the ESC menu (persist preference to localStorage).
+[ ] 1.4  Wire up the save/load system. Storage.save()/Storage.load() exist
+         at lines ~126-127 but are NEVER CALLED. Save on wave complete and
+         room transition; add CONTINUE option to the title screen.
+[ ] 1.5  Game over screen — stats recap (waves survived, enemies killed,
+         drones bred, resources harvested) + RETRY / TITLE options.
+[ ] 1.6  Death cause message ("Slain by Giant Hornet in the Brood Chamber").
+[ ] 1.7  Screen shake + hit-stop (2-3 frames) on queen damage and enemy
+         kills for combat feel.
+[ ] 1.8  Damage numbers floating off enemies when hit.
+
+--------------------------------------------------------------------------------
+PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
+--------------------------------------------------------------------------------
+[ ] 2.1  New enemy: Robber Bee — fast, steals honey and FLEES with it toward
+         the room exit; killing it drops the stolen honey.
+[ ] 2.2  New enemy: Bee-Eater Bird shadow — periodic dive-bomb attack that
+         telegraphs with a shadow circle, snatches a drone if it connects.
+[ ] 2.3  New enemy: Zombie Fly (Apocephalus) — infects a corpse; if you don't
+         use the corpse in time it reanimates as a hostile drone.
+[ ] 2.4  Proper boss: Hornet Queen in the Wasp Nest chamber (room 5,0 is
+         already "boss-style" but has no boss). Multi-phase: spawns wasp
+         adds, charge attack, enrage below 30% HP. Victory = win condition
+         or unlock for a deeper hive tier.
+[ ] 2.5  Elite/champion variants — small chance an enemy spawns larger with
+         2x HP/damage and a glowing outline; drops bonus corpse quality
+         (breeding from it yields +50%).
+[ ] 2.6  Pickups from kills: honey droplets, royal jelly drops, rare
+         "genetic material" that grants a free +1% to a random stat.
+[ ] 2.7  2-3 new rooms: Abandoned Comb (dark, limited visibility radius),
+         Flooded Cell (slow-movement water tiles), Throne Approach (leads
+         to the boss, gauntlet layout).
+[ ] 2.8  Royal jelly spending — currently harvested but underused. Ideas:
+         temporary queen buffs (speed burst, invulnerability shell), or
+         instant incubation of a pending breed.
+
+--------------------------------------------------------------------------------
+PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
+--------------------------------------------------------------------------------
+[ ] 3.1  Drone specialization: when breeding, choose a caste —
+         Soldier (2x ATK, no orbit regen), Nurse (heals queen slowly),
+         Forager (auto-harvests nearby resources), Guard (larger orbit,
+         intercepts projectiles/enemies first).
+[ ] 3.2  Hive construction: spend honey to build wax walls (block ground
+         enemies), guard posts (stationary sting turret), or resource
+         caps (protect a tile from raiding for one wave).
+[ ] 3.3  Pheromone commands: a key to toggle swarm stance —
+         DEFEND (tight orbit), HUNT (aggressively chase enemies),
+         HARVEST (drones collect resources).
+[ ] 3.4  Meta-progression between runs: earned "Royal Lineage" points
+         spent on permanent starting bonuses (start with +2 drones,
+         +10% yield, etc.). Needs 1.4 (save system) first.
+[ ] 3.5  Difficulty modes on title screen: Worker (easy), Queen (normal),
+         Empress (hard — more enemies, half corpse duration).
+[ ] 3.6  Balance pass: the half-drones-return upgrade cost is punishing
+         early; consider scaling return rate with Yield stat. Playtest
+         wave 10+ endless scaling.
+
+--------------------------------------------------------------------------------
+PHASE 4 — UX & ACCESSIBILITY
+--------------------------------------------------------------------------------
+[ ] 4.1  Tutorial: first-run guided prompts (move, sting, harvest, breed)
+         instead of relying on the title-screen text wall.
+[ ] 4.2  Minimap improvements: show resource tiles and enemy blips in
+         current room, mark visited/unvisited rooms.
+[ ] 4.3  Stat screen: a tab in the ESC menu showing all current multipliers,
+         drones bred, kills, time played.
+[ ] 4.4  Gamepad support (Gamepad API) — the game is a natural fit.
+[ ] 4.5  Touch control polish: larger hit areas, drag-anywhere virtual
+         joystick option instead of fixed D-pad.
+[ ] 4.6  Colorblind-safe palette check for resource tiles (amber vs purple
+         hexagons) and enemy types; add shape/pattern differentiation.
+[ ] 4.7  Pause on window blur (currently the game likely runs unfocused).
+
+--------------------------------------------------------------------------------
+PHASE 5 — TECHNICAL HEALTH
+--------------------------------------------------------------------------------
+[ ] 5.1  Rename file to hive_queen.html (README references that name;
+         "(1)" suffix suggests a duplicate download).
+[ ] 5.2  Put the project under git (currently not a repository) so we can
+         track changes safely as we expand.
+[ ] 5.3  Frame-rate independence: verify update logic uses delta time, not
+         raw rAF ticks (breeding is measured in frames — 240 frames = ~4s
+         only at 60fps; 120Hz monitors will halve incubation time).
+[ ] 5.4  Split dev source into modules with a tiny build step that emits
+         the single-file HTML for release (keep the no-dependency ship
+         artifact, gain maintainability). Optional — only if the file
+         grows past ~5k lines.
+[ ] 5.5  Performance audit: particle counts and per-frame allocations
+         during large waves (target: steady 60fps with 30+ entities).
+[ ] 5.6  Sync the C++/Android port mentioned in README (cpp/ and android/
+         directories don't exist in this folder — either restore them or
+         update the README to match reality).
+
+--------------------------------------------------------------------------------
+PROGRESS LOG
+--------------------------------------------------------------------------------
+2026-07-03  Roadmap created. No items started yet.
+
+================================================================================

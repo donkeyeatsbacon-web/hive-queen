@@ -1,0 +1,2348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Hive Queen — Defend the Colony</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+html,body{width:100%;height:100%;background:#0a0808;overflow:hidden;touch-action:none;-webkit-touch-callout:none;-webkit-user-select:none;user-select:none;font-family:'Courier New',monospace}
+#gameContainer{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%)}
+canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+#hud{position:absolute;top:6px;left:10px;right:10px;display:none;justify-content:space-between;pointer-events:none;z-index:10;font-size:11px;font-weight:bold;color:#d4c8a0;text-shadow:1px 1px 0 #000,0 0 4px rgba(200,160,0,0.3)}
+#waveBar{position:absolute;bottom:6px;left:10px;right:10px;display:none;pointer-events:none;z-index:10;font-size:9px;color:#aa8844;text-shadow:1px 1px 0 #000}
+#touchControls{position:fixed;bottom:0;left:0;right:0;height:140px;z-index:100;pointer-events:none;display:none}
+.touch-btn{position:absolute;width:60px;height:60px;border-radius:50%;background:rgba(120,100,40,0.2);border:2px solid rgba(180,150,60,0.3);pointer-events:auto;display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:bold;color:rgba(200,180,80,0.5);-webkit-tap-highlight-color:transparent;transition:background 0.05s}
+.touch-btn.active{background:rgba(180,150,60,0.4);border-color:rgba(220,200,80,0.6)}
+#btn-left{bottom:30px;left:20px}#btn-right{bottom:30px;left:100px}
+#btn-jump{bottom:60px;right:90px;width:68px;height:68px;font-size:11px}
+#btn-attack{bottom:20px;right:15px;width:56px;height:56px;font-size:11px}
+#minimap{position:absolute;top:28px;right:10px;z-index:10;pointer-events:none;display:none}
+#lootPopup{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);pointer-events:none;z-index:10;font-size:10px;color:#ffcc44;text-shadow:1px 1px 0 #000,0 0 6px rgba(255,200,0,0.4);display:none;transition:opacity 0.3s;text-align:center}
+#titleScreen{position:fixed;inset:0;z-index:200;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#0a0808}
+#titleScreen .title{font-size:28px;font-weight:bold;color:#ddaa00;text-shadow:0 0 20px rgba(220,170,0,0.4),0 0 40px rgba(220,170,0,0.2);letter-spacing:6px;margin-bottom:6px}
+#titleScreen .subtitle{font-size:11px;color:#886622;letter-spacing:4px;margin-bottom:40px}
+#titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
+#titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
+#titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
+#escMenu{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible{display:flex}
+#escMenu .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
+#escMenu .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
+#escMenu .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
+</style>
+</head>
+<body>
+
+<div id="titleScreen">
+  <div class="title">HIVE QUEEN</div>
+  <div class="subtitle">DEFEND THE COLONY</div>
+  <div class="start-btn" id="startBtn">ENTER THE HIVE</div>
+  <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
+    <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
+    <div style="color:#998844"><span style="color:#ddaa00">MOVE</span> &nbsp; Arrows / WASD &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
+    <div style="margin-top:8px;color:#887744">&#x25BC; <span style="color:#cc9922">KILL INTRUDERS</span> — your drones auto-attack nearby threats</div>
+    <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — press attack (X/Z) on honeycomb or royal jelly to collect before enemies raid them</div>
+    <div>&#x25BC; <span style="color:#cc9922">SEED CORPSES</span> — press Space on a dead enemy to open the breed menu</div>
+    <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest drones to upgrade a stat (+1% per drone) or regenerate new drones using your yield multiplier</div>
+    <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
+    <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
+    <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
+    <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press Space to consume a drone and heal (or gain +1 max HP if full)</div>
+    <div>&#x25BC; <span style="color:#cc9922">EMERGENCY</span> — with no drones, sacrifice HP on a corpse to restart your swarm</div>
+  </div>
+</div>
+
+<div id="gameContainer">
+  <canvas id="game"></canvas>
+  <div id="hud">
+    <div id="healthDisplay"></div>
+    <div id="roomDisplay"></div>
+  </div>
+  <div id="waveBar"></div>
+  <div id="lootPopup"></div>
+  <canvas id="minimap" width="100" height="80"></canvas>
+</div>
+
+<div id="touchControls">
+  <div id="btn-left" class="touch-btn">&laquo;</div>
+  <div id="btn-right" class="touch-btn">&raquo;</div>
+  <div id="btn-jump" class="touch-btn">INJ</div>
+  <div id="btn-attack" class="touch-btn">ATK</div>
+  <div id="btn-menu" class="touch-btn" style="top:10px;right:10px;bottom:auto;width:44px;height:44px;font-size:9px;">ESC</div>
+</div>
+
+<div id="escMenu">
+  <div class="menu-title">PAUSED</div>
+  <div id="menuItems"></div>
+</div>
+
+<script>
+'use strict';
+// ================================================================
+//  HIVE QUEEN ENGINE v2.0 — Top-Down Hive Defense
+//  Focused on the Queen character and her drone mechanics
+//  Designed for Android Studio WebView import
+// ================================================================
+
+// ======================== CONSTANTS ========================
+const C = {
+  TILE: 16, ROOM_W: 22, ROOM_H: 15,
+  get VIEW_W() { return this.ROOM_W * this.TILE },
+  get VIEW_H() { return this.ROOM_H * this.TILE },
+  MOVE_SPEED: 2.2, FRICTION: 0.82,
+  INVINCIBLE_TIME: 50, KNOCKBACK: 3.5,
+  DRONE_CAP: 60,
+  COLORS: {
+    queen: '#ddaa00', queenLight: '#ffee44', queenDark: '#aa7700',
+    hive: '#8a6a20', hiveDark: '#5a4010', hiveLight: '#c09a30',
+    honey: '#ffcc44', honeyDark: '#cc9922',
+    invader: '#cc3333', invaderDark: '#882222',
+    drone: '#eebb33', droneDark: '#aa8822',
+    wax: '#d4b870', waxDark: '#a08840',
+    bg: '#1a1408', bgLight: '#2a200e'
+  }
+};
+
+// ======================== CANVAS ========================
+const canvas = document.getElementById('game');
+const ctx = canvas.getContext('2d');
+const mmCanvas = document.getElementById('minimap');
+const mmCtx = mmCanvas.getContext('2d');
+
+function resizeCanvas() {
+  const maxH = window.innerHeight - (('ontouchstart' in window) ? 140 : 20);
+  const s = Math.min(window.innerWidth / C.VIEW_W, maxH / C.VIEW_H);
+  canvas.width = C.VIEW_W; canvas.height = C.VIEW_H;
+  canvas.style.width = Math.floor(C.VIEW_W * s) + 'px';
+  canvas.style.height = Math.floor(C.VIEW_H * s) + 'px';
+  ctx.imageSmoothingEnabled = false;
+}
+resizeCanvas(); window.addEventListener('resize', resizeCanvas);
+
+// ======================== NATIVE BRIDGE ========================
+const Bridge = {
+  vibrate(ms) { try { if (window.AndroidBridge) window.AndroidBridge.vibrate(ms); else if (navigator.vibrate) navigator.vibrate(ms) } catch(e) {} },
+  save(d) { try { if (window.AndroidBridge) window.AndroidBridge.saveGame(JSON.stringify(d)); else localStorage.setItem('hive_queen_save', JSON.stringify(d)) } catch(e) {} },
+  load() { try { if (window.AndroidBridge) { const d = window.AndroidBridge.loadGame(); return d ? JSON.parse(d) : null } return JSON.parse(localStorage.getItem('hive_queen_save')) } catch(e) { return null } }
+};
+
+// ======================== INPUT ========================
+const Input = {
+  keys: {}, jp: {}, jr: {},
+  init() {
+    window.addEventListener('keydown', e => {
+      if (!this.keys[e.code]) this.jp[e.code] = true;
+      this.keys[e.code] = true;
+      if (['Space','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Escape','KeyE','KeyV','Tab'].includes(e.code)) e.preventDefault();
+    });
+    window.addEventListener('keyup', e => { this.keys[e.code] = false; this.jr[e.code] = true });
+    window.nativeKeyDown = c => { if (!this.keys[c]) this.jp[c] = true; this.keys[c] = true };
+    window.nativeKeyUp = c => { this.keys[c] = false; this.jr[c] = true };
+    this._touch();
+  },
+  _touch() {
+    const bind = (id, kc) => {
+      const b = document.getElementById(id); if (!b) return;
+      const on = e => { e.preventDefault(); b.classList.add('active'); if (!this.keys[kc]) this.jp[kc] = true; this.keys[kc] = true };
+      const off = e => { e.preventDefault(); b.classList.remove('active'); this.keys[kc] = false };
+      b.addEventListener('touchstart', on, {passive:false});
+      b.addEventListener('touchend', off, {passive:false});
+      b.addEventListener('touchcancel', off, {passive:false});
+    };
+    bind('btn-left','ArrowLeft'); bind('btn-right','ArrowRight');
+    bind('btn-jump','Space'); bind('btn-attack','KeyX');
+    if ('ontouchstart' in window) document.getElementById('touchControls').style.display = 'block';
+  },
+  held(c) { return !!this.keys[c] },
+  pressed(c) { return !!this.jp[c] },
+  left()  { return this.held('ArrowLeft')  || this.held('KeyA') },
+  right() { return this.held('ArrowRight') || this.held('KeyD') },
+  up()    { return this.held('ArrowUp')    || this.held('KeyW') },
+  down()  { return this.held('ArrowDown')  || this.held('KeyS') },
+  jump()  { return this.pressed('ArrowUp') || this.pressed('KeyW') },
+  attack(){ return this.pressed('KeyX')    || this.pressed('KeyZ') },
+  interact(){ return this.pressed('Space') || this.pressed('KeyE') },
+  regenDrone(){ return this.pressed('KeyV') },
+  flush() { this.jp = {}; this.jr = {} }
+};
+Input.init();
+// Direct keydown listener for breed menu (bypasses Input system)
+window.addEventListener('keydown', e => {
+  if (typeof BreedMenu !== 'undefined' && BreedMenu.active) {
+    e.preventDefault();
+    e.stopImmediatePropagation();
+    BreedMenu._onKey(e.code);
+  }
+}, true); // capture phase — fires before everything else
+
+// ======================== PARTICLE SYSTEM ========================
+class Particles {
+  constructor() { this.p = [] }
+  emit(x, y, n, col, opts = {}) {
+    for (let i = 0; i < n; i++) this.p.push({
+      x, y, vx: (Math.random()-0.5) * (opts.speed||3),
+      vy: (Math.random()-0.5) * (opts.speed||3) - (opts.up||0),
+      life: opts.life||30, max: opts.life||30,
+      sz: opts.size||2, col, grav: opts.grav ?? 0.04
+    });
+  }
+  update() { this.p = this.p.filter(p => { p.x += p.vx; p.y += p.vy; p.vy += p.grav; return --p.life > 0 }) }
+  draw(c) { this.p.forEach(p => { c.globalAlpha = p.life/p.max; c.fillStyle = p.col; c.fillRect(p.x|0, p.y|0, p.sz, p.sz) }); c.globalAlpha = 1 }
+}
+
+// ======================== PHYSICS ========================
+const Phys = {
+  getTile(tx, ty) {
+    const r = Game.world.rooms[Game.world.curKey];
+    if (!r || ty < 0 || ty >= (r.rh||C.ROOM_H) || tx < 0 || tx >= (r.rw||C.ROOM_W)) return 1;
+    return r.tiles[ty][tx];
+  },
+  solid(tx, ty)   { const t = this.getTile(tx, ty); return t === 1 || t === 7 },
+  plat(tx, ty)    { return false },
+  hazard(tx, ty)  { return this.getTile(tx, ty) === 3 },
+  overlap(a, b)   { return a.x < b.x+b.w && a.x+a.w > b.x && a.y < b.y+b.h && a.y+a.h > b.y },
+  moveX(e) {
+    e.x += e.vx;
+    const b = e.getBounds();
+    for (let ty = (b.y/C.TILE)|0; ty <= ((b.y+b.h-1)/C.TILE)|0; ty++) {
+      if (e.vx < 0) { const tx = (b.x/C.TILE)|0; if (this.solid(tx,ty)) { e.x = (tx+1)*C.TILE-1; e.vx = 0 } }
+      if (e.vx > 0) { const tx = ((b.x+b.w)/C.TILE)|0; if (this.solid(tx,ty)) { e.x = tx*C.TILE-e.w; e.vx = 0 } }
+    }
+  },
+  moveY(e) {
+    e.y += e.vy;
+    const b = e.getBounds();
+    for (let tx = (b.x/C.TILE)|0; tx <= ((b.x+b.w-1)/C.TILE)|0; tx++) {
+      if (e.vy > 0) { const ty = ((b.y+b.h)/C.TILE)|0; if (this.solid(tx,ty)) { e.y = ty*C.TILE-e.h; e.vy = 0 } }
+      if (e.vy < 0) { const ty = (b.y/C.TILE)|0; if (this.solid(tx,ty)) { e.y = (ty+1)*C.TILE; e.vy = 0 } }
+    }
+  },
+  checkHazards(e) {
+    const b = e.getBounds();
+    for (let tx = (b.x/C.TILE)|0; tx <= ((b.x+b.w-1)/C.TILE)|0; tx++)
+      for (let ty = (b.y/C.TILE)|0; ty <= ((b.y+b.h-1)/C.TILE)|0; ty++)
+        if (this.hazard(tx,ty)) return true;
+    return false;
+  }
+};
+
+// ======================== SPRITE DRAWING ========================
+const Spr = {
+  // Honeycomb helper
+  _hex(c, cx, cy, r) {
+    c.beginPath();
+    for(let i=0;i<6;i++){const a=Math.PI/3*i-Math.PI/6;c.lineTo(cx+Math.cos(a)*r,cy+Math.sin(a)*r)}
+    c.closePath();
+  },
+  // Room palettes
+  _pal(k) {
+    const P={
+      '0,0':{wall:'#4a3a18',wH:'#5a4820',wL:'#2e2210',comb:'#6a5220',cH:'#8a6a2a',bg1:'#1a1408',bg2:'#1e1808',acc:'#ffcc44',honey:'rgba(255,200,60,0.12)'},
+      '1,0':{wall:'#3a3018',wH:'#4a3e20',wL:'#28200e',comb:'#5a4a22',cH:'#7a6228',bg1:'#161008',bg2:'#1a1408',acc:'#ddaa33',honey:'rgba(220,180,50,0.08)'},
+      '2,0':{wall:'#2e2818',wH:'#3a3420',wL:'#1e1a0c',comb:'#4a4020',cH:'#5a5028',bg1:'#100c04',bg2:'#140e06',acc:'#aa8822',honey:'rgba(180,140,40,0.06)'},
+      '3,0':{wall:'#3a2e20',wH:'#4a3a28',wL:'#2a2010',comb:'#5a4428',cH:'#7a5a30',bg1:'#181008',bg2:'#1c140a',acc:'#cc9944',honey:'rgba(200,160,80,0.10)'},
+      '0,1':{wall:'#382a14',wH:'#483818',wL:'#241c0a',comb:'#584418',cH:'#785a20',bg1:'#120c04',bg2:'#160e06',acc:'#eebb44',honey:'rgba(240,180,40,0.10)'},
+      // — NEW ROOMS —
+      '-1,0':{wall:'#3a2818',wH:'#4a3620',wL:'#241608',comb:'#5a3e1a',cH:'#7a5424',bg1:'#100804',bg2:'#140a06',acc:'#bb8833',honey:'rgba(200,150,40,0.08)'}, // Ancient Hive — dark amber
+      '0,-1':{wall:'#2c3a2a',wH:'#3a4a36',wL:'#181c16',comb:'#3e5a3a',cH:'#5a7a52',bg1:'#0a1008',bg2:'#0e140a',acc:'#88cc66',honey:'rgba(120,200,80,0.08)'}, // Sky Tunnel — mossy green
+      '1,-1':{wall:'#4a3820',wH:'#5e4628',wL:'#2c2010',comb:'#7a5a30',cH:'#a07840',bg1:'#1c1408',bg2:'#22180a',acc:'#ffdd66',honey:'rgba(255,220,80,0.14)'}, // Royal Gardens — bright golden
+      '4,0':{wall:'#3a2820',wH:'#4a3628',wL:'#221610',comb:'#5a3e2a',cH:'#7a5638',bg1:'#140a06',bg2:'#180e08',acc:'#cc7744',honey:'rgba(220,140,80,0.08)'}, // Outer Tunnel — rust
+      '5,0':{wall:'#1e1818',wH:'#2c2424',wL:'#0e0a0a',comb:'#3a2c2c',cH:'#5a3838',bg1:'#0a0606',bg2:'#0e0808',acc:'#cc4444',honey:'rgba(220,80,80,0.10)'}, // Wasp Nest — blood red
+      '1,1':{wall:'#3a3422',wH:'#4a4430',wL:'#22200e',comb:'#5a5028',cH:'#7a6e34',bg1:'#181408',bg2:'#1c180a',acc:'#eecc44',honey:'rgba(240,200,60,0.16)'}, // Pollen Vaults — pollen yellow
+      '2,1':{wall:'#28201c',wH:'#36302a',wL:'#181210',comb:'#3a2e26',cH:'#5a4636',bg1:'#0c0806',bg2:'#100a08',acc:'#aa6644',honey:'rgba(180,100,60,0.06)'}, // Larva Pits — pink-grub
+      '3,1':{wall:'#2a3038',wH:'#384048',wL:'#161a20',comb:'#3a4658',cH:'#586a80',bg1:'#08100c',bg2:'#0c1410',acc:'#66aacc',honey:'rgba(100,180,220,0.10)'}, // Crystal Combs — icy blue
+      '4,1':{wall:'#2a2018',wH:'#382c20',wL:'#16100c',comb:'#42301c',cH:'#5e442a',bg1:'#0a0604',bg2:'#0e0806',acc:'#886633',honey:'rgba(140,100,50,0.06)'}, // Forgotten Brood — sepia
+      '0,2':{wall:'#1c1820',wH:'#28242e',wL:'#0e0c14',comb:'#2a2438',cH:'#42385a',bg1:'#06040c',bg2:'#0a0810',acc:'#9966dd',honey:'rgba(160,100,220,0.10)'}  // Underdeep — violet
+    };
+    return P[k]||P['0,0'];
+  },
+  // Themed background
+  drawBg(c, roomKey, frame, cx, cy) {
+    cx=cx||0;cy=cy||0;
+    const p=this._pal(roomKey);
+    const bg=c.createLinearGradient(0,0,0,C.VIEW_H);
+    bg.addColorStop(0,p.bg1);bg.addColorStop(1,p.bg2);
+    c.fillStyle=bg;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
+    // Honeycomb background grid
+    const hR=12,hW=hR*1.732,hH=hR*2;
+    c.save();
+    for(let row=-1;row<C.VIEW_H/(hH*0.75)+1;row++){
+      for(let col=-1;col<C.VIEW_W/hW+1;col++){
+        const ox=row%2===0?0:hW/2;
+        const cx=col*hW+ox, cy=row*hH*0.75;
+        const sd=(col*7+row*13)%17;
+        this._hex(c,cx,cy,hR-1);
+        if(sd<3){c.fillStyle=p.honey;c.fill()}
+        c.strokeStyle=`rgba(80,60,20,${0.06+Math.sin(frame*0.005+col+row)*0.02})`;
+        c.lineWidth=0.5;c.stroke();
+      }
+    }
+    c.restore();
+    // Floating pollen
+    c.save();
+    for(let i=0;i<10;i++){
+      const dx=(Math.sin(frame*0.006+i*2.3)*0.5+0.5)*C.VIEW_W;
+      const dy=(Math.cos(frame*0.004+i*1.9)*0.5+0.5)*C.VIEW_H;
+      c.globalAlpha=Math.sin(frame*0.012+i)*0.15+0.1;
+      c.fillStyle=p.acc;c.fillRect(dx,dy,1,1);
+      if(i<4)c.fillRect(dx+1,dy,1,1);
+    }
+    c.globalAlpha=1;c.restore();
+  },
+  tile(c, x, y, t, roomKey, frame) {
+    const tx=x*C.TILE,ty=y*C.TILE;
+    const p=this._pal(roomKey||'0,0');
+    const sd=(x*7+y*13+x*y)%23;
+    switch(t) {
+      case 1: { // Hive wall — honeycomb textured
+        c.fillStyle=p.wall;c.fillRect(tx,ty,C.TILE,C.TILE);
+        this._hex(c,tx+8,ty+8,7);c.fillStyle=p.comb;c.fill();
+        this._hex(c,tx+8,ty+8,7);c.strokeStyle=p.wL;c.lineWidth=1;c.stroke();
+        this._hex(c,tx+8,ty+8,4);c.fillStyle=p.cH;c.globalAlpha=0.3;c.fill();c.globalAlpha=1;
+        c.fillStyle=p.wL;c.fillRect(tx,ty,C.TILE,2);
+        c.fillStyle=p.wH;c.globalAlpha=0.3;c.fillRect(tx,ty+14,C.TILE,2);c.globalAlpha=1;
+        if(sd<4){c.fillStyle='rgba(255,200,60,0.18)';c.fillRect(tx+5+sd,ty+5,3,6)}
+        if(sd>18){c.fillStyle='rgba(60,30,0,0.3)';c.fillRect(tx+3+sd%5,ty+2+sd%4,2,2)}
+        break;
+      }
+      case 2: { // Wax platform
+        c.fillStyle='#9a8050';c.fillRect(tx,ty,C.TILE,6);
+        c.fillStyle='#b09060';c.fillRect(tx,ty,C.TILE,2);
+        c.fillStyle='#8a7040';c.fillRect(tx,ty+4,C.TILE,2);
+        c.fillStyle='#c0a068';c.globalAlpha=0.4;
+        c.fillRect(tx+2,ty+1,2,1);c.fillRect(tx+7,ty+1,3,1);c.fillRect(tx+13,ty+1,2,1);
+        c.globalAlpha=1;
+        if(sd%3===0){c.fillStyle='rgba(200,170,80,0.35)';c.fillRect(tx+4+sd%8,ty+6,2,3+sd%3)}
+        break;
+      }
+      case 3: { // Spike hazard — propolis thorns
+        c.fillStyle='#5a2a18';
+        for(let i=0;i<4;i++){const sx=tx+i*4;c.beginPath();c.moveTo(sx,ty+C.TILE);c.lineTo(sx+2,ty+5);c.lineTo(sx+4,ty+C.TILE);c.fill()}
+        c.fillStyle='rgba(200,80,40,0.4)';for(let i=0;i<4;i++)c.fillRect(tx+i*4+1,ty+5,2,2);
+        c.fillStyle='#3a1a0a';c.fillRect(tx,ty+13,C.TILE,3);
+        break;
+      }
+      case 4: { // Honey cell — healing
+        const glow=Math.sin(Date.now()/400)*0.25+0.75;
+        this._hex(c,tx+8,ty+8,7);c.fillStyle=`rgba(255,200,60,${glow*0.7})`;c.fill();
+        c.strokeStyle=`rgba(255,220,100,${glow*0.5})`;c.lineWidth=1;c.stroke();
+        this._hex(c,tx+8,ty+8,4);c.fillStyle=`rgba(255,240,140,${glow*0.5})`;c.fill();
+        c.fillStyle=`rgba(255,255,200,${Math.sin(Date.now()/200+x)*0.3})`;c.fillRect(tx+6,ty+4,2,2);
+        const by=ty+3+Math.sin(Date.now()/600+x*2)*2;
+        c.fillStyle=`rgba(255,240,180,${glow*0.4})`;c.beginPath();c.arc(tx+8,by,1.5,0,Math.PI*2);c.fill();
+        break;
+      }
+      case 5: break;
+      case 6: { // Hive debris
+        c.fillStyle='#2a1e0a';c.fillRect(tx+1,ty+11,14,5);
+        c.fillStyle='#3a2e14';c.fillRect(tx+3,ty+10,4,2);c.fillRect(tx+10,ty+10,3,2);
+        c.fillStyle='#4a3a1a';c.fillRect(tx+2+sd%4,ty+9,2,2);
+        c.fillStyle='rgba(200,160,60,0.15)';c.fillRect(tx+5,ty+12,3,2);
+        break;
+      }
+      case 7: { // Reinforced wall — propolis hardened
+        c.fillStyle='#4a3a1a';c.fillRect(tx,ty,C.TILE,C.TILE);
+        this._hex(c,tx+8,ty+8,7);c.fillStyle='#5a4a28';c.fill();
+        c.strokeStyle='#6a5a30';c.lineWidth=1.5;c.stroke();
+        this._hex(c,tx+8,ty+8,4);c.strokeStyle='#7a6a38';c.lineWidth=1;c.stroke();
+        c.fillStyle='rgba(120,90,30,0.4)';c.fillRect(tx+3,ty+3,2,2);c.fillRect(tx+11,ty+11,2,2);
+        break;
+      }
+      case 8: { // Hive entrance
+        c.fillStyle='#4a3a18';c.fillRect(tx+2,ty,12,C.TILE);
+        c.fillStyle='#5a4a28';c.fillRect(tx+3,ty+1,10,C.TILE-2);
+        c.fillStyle='#aa8830';c.fillRect(tx+7,ty+5,2,6);
+        c.fillStyle='#ccaa40';c.fillRect(tx+7,ty+4,2,2);
+        const dg=Math.sin(Date.now()/300)*0.15+0.2;
+        c.fillStyle=`rgba(220,170,0,${dg})`;c.fillRect(tx+1,ty,14,C.TILE);
+        break;
+      }
+      case 9: { // Royal cell
+        const rg=Math.sin(Date.now()/200)*0.3+0.7;
+        this._hex(c,tx+8,ty+8,7);c.fillStyle=`rgba(180,120,255,${rg*0.5})`;c.fill();
+        c.strokeStyle=`rgba(200,150,255,${rg*0.3})`;c.lineWidth=1;c.stroke();
+        this._hex(c,tx+8,ty+8,3);c.fillStyle=`rgba(230,200,255,${rg*0.4})`;c.fill();
+        c.fillStyle=`rgba(255,255,255,${Math.sin(Date.now()/150+x*3)*0.3})`;
+        c.fillRect(tx+6,ty+5,1,1);c.fillRect(tx+10,ty+9,1,1);
+        break;
+      }
+      case 10: { // Hex portal
+        const hp=Math.sin(Date.now()/300)*0.2+0.6;
+        c.fillStyle=`rgba(10,8,4,${hp})`;
+        this._hex(c,tx+8,ty+8,7);c.fill();
+        c.strokeStyle=`rgba(180,140,40,${hp*0.6})`;c.lineWidth=1.5;c.stroke();
+        // Inner glow
+        c.fillStyle=`rgba(100,80,30,${Math.sin(Date.now()/150)*0.15+0.2})`;
+        c.beginPath();c.arc(tx+8,ty+8,3,0,Math.PI*2);c.fill();
+        // Pulsing ring
+        c.strokeStyle=`rgba(220,170,40,${Math.sin(Date.now()/200)*0.2+0.15})`;
+        c.lineWidth=0.5;c.beginPath();c.arc(tx+8,ty+8,5,0,Math.PI*2);c.stroke();
+        break;
+      }
+      case 11: { // Pollen deposit
+        c.fillStyle='rgba(220,180,40,0.2)';
+        c.beginPath();c.moveTo(tx,ty+C.TILE);c.lineTo(tx+4,ty+8);c.lineTo(tx+12,ty+8);c.lineTo(tx+C.TILE,ty+C.TILE);c.fill();
+        c.fillStyle='rgba(240,200,60,0.3)';c.fillRect(tx+5,ty+10,6,4);
+        c.fillStyle=`rgba(255,240,100,${Math.sin(Date.now()/300+sd)*0.25+0.15})`;c.fillRect(tx+7,ty+9,2,1);
+        break;
+      }
+      case 12: { // Propolis patch
+        c.fillStyle='rgba(50,30,10,0.6)';c.fillRect(tx+2,ty+2,12,12);
+        c.fillStyle='rgba(80,50,15,0.4)';c.fillRect(tx+4,ty+4,8,8);
+        c.fillStyle='rgba(100,70,20,0.25)';c.fillRect(tx+6,ty+6,4,4);
+        break;
+      }
+      case 13: { // Egg cell
+        const pulse=Math.sin(Date.now()/350+sd)*0.2+0.8;
+        this._hex(c,tx+8,ty+8,6);c.fillStyle=`rgba(240,220,180,${pulse*0.35})`;c.fill();
+        c.strokeStyle=`rgba(200,180,120,${pulse*0.25})`;c.lineWidth=0.8;c.stroke();
+        c.fillStyle=`rgba(255,240,200,${pulse*0.4})`;c.beginPath();c.ellipse(tx+8,ty+9,2,3,0,0,Math.PI*2);c.fill();
+        break;
+      }
+    }
+  },
+
+  queen(c, p, f) {
+    c.save(); c.translate(p.x|0, p.y|0);
+    if (p.facing < 0) { c.scale(-1,1); c.translate(-14,0) }
+    const t = f;
+    const pulse = Math.sin(t*0.08)*0.3+0.7;
+    // Top-down body oval
+    c.fillStyle='#8a7020';
+    c.beginPath();c.ellipse(7,7,5,6,0,0,Math.PI*2);c.fill();
+    // Armor plates
+    c.fillStyle='#556';c.fillRect(3,4,8,2);c.fillRect(3,9,8,2);
+    c.fillStyle=C.COLORS.queen;c.fillRect(4,6,6,3);
+    // Circuit glow
+    c.fillStyle=`rgba(0,200,255,${pulse*0.35})`;c.fillRect(5,5,1,1);c.fillRect(8,5,1,1);c.fillRect(6,10,2,1);
+    // Stripes
+    c.fillStyle='#334';c.fillRect(3,6,1,1);c.fillRect(10,6,1,1);
+    // Head
+    c.fillStyle='#667';c.fillRect(4,0,6,4);
+    c.fillStyle='#778';c.fillRect(5,1,4,2);
+    // Visor
+    const ep=Math.sin(t*0.12)*0.3+0.7;
+    c.fillStyle=`rgba(0,220,255,${ep})`;c.fillRect(6,1,4,2);
+    c.fillStyle='#0ff';c.fillRect(6+((t>>3)%3),1,1,1);
+    // Crown
+    c.fillStyle='#889';c.fillRect(4,-1,6,1);
+    c.fillStyle=`rgba(255,200,0,${pulse})`;c.fillRect(5,-2,1,1);c.fillRect(7,-2,1,1);c.fillRect(9,-2,1,1);
+    // Wings (top-down spread)
+    const wo=Math.sin(t*0.5)*1;
+    c.fillStyle=`rgba(100,200,255,${0.2+pulse*0.1})`;
+    c.beginPath();c.ellipse(-1+wo,5,4,3,0.3,0,Math.PI*2);c.fill();
+    c.beginPath();c.ellipse(15-wo,5,4,3,-0.3,0,Math.PI*2);c.fill();
+    c.fillStyle='#667';c.fillRect(0,4+wo,1,3);c.fillRect(13,4-wo,1,3);
+    // Stinger
+    if (p.attacking) {
+      if(p.desperate){
+        c.fillStyle='#633';c.fillRect(4,12,6,3);
+        c.fillStyle=`rgba(255,60,60,${0.7+pulse*0.3})`;c.fillRect(5,14,4,5);
+        c.fillStyle='#f44';c.fillRect(5,19,4,1);
+      } else {
+        c.fillStyle='#556';c.fillRect(5,12,4,3);
+        c.fillStyle=`rgba(0,200,255,${0.7+pulse*0.3})`;c.fillRect(6,14,2,4);
+        c.fillStyle='#0ef';c.fillRect(6,17,2,1);
+      }
+    } else {
+      c.fillStyle='#556';c.fillRect(6,12,2,2);
+      c.fillStyle=`rgba(0,180,220,${pulse*0.4})`;c.fillRect(6,13,2,1);
+    }
+    c.restore();
+  },
+
+  enemy(c, x, y, type, frame, hp, maxHp) {
+    c.save(); c.translate(x|0, y|0);
+    if (type === 'wasp') {
+      const wo = Math.sin(frame*0.5)*2;
+      c.fillStyle='rgba(200,180,40,0.3)';c.fillRect(0,2+wo,5,4);c.fillRect(11,2+wo,5,4);
+      c.fillStyle='#ddcc00';c.fillRect(4,4,8,7);c.fillStyle='#111';c.fillRect(4,6,8,1);c.fillRect(4,8,8,1);
+      c.fillStyle='#ddcc00';c.fillRect(5,1,6,4);c.fillStyle='#111';c.fillRect(6,2,2,2);c.fillRect(8,2,2,2);
+      c.fillStyle='#fff';c.fillRect(6,2,1,1);c.fillRect(8,2,1,1);
+      c.fillStyle='#aa8800';c.fillRect(6,11,2,3);
+    } else if (type === 'beetle') {
+      const sq = Math.sin(frame/10)*0.5;
+      c.fillStyle='#2a2a30';c.fillRect(3,5,10,9);
+      c.fillStyle='#1a1a22';c.fillRect(4,6,8,7);
+      c.fillStyle='rgba(100,100,140,0.3)';c.fillRect(5,6,3,2);
+      c.fillStyle='#2a2a30';c.fillRect(5,3,6,4);
+      c.fillStyle='#444';c.fillRect(6,4,2,1);c.fillRect(8,4,2,1);
+      c.fillStyle='#333';c.fillRect(2,8,2,1);c.fillRect(12,8,2,1);c.fillRect(1,10,2,1);c.fillRect(13,10,2,1);
+    } else if (type === 'moth') {
+      const wo = Math.sin(frame*0.3)*3;
+      c.fillStyle='rgba(180,170,150,0.4)';c.fillRect(-1,2+wo,7,6);c.fillRect(10,2+wo,7,6);
+      c.fillStyle='rgba(160,150,130,0.25)';c.fillRect(0,3+wo,5,4);c.fillRect(11,3+wo,5,4);
+      c.fillStyle='#b0a890';c.fillRect(5,4,6,6);
+      c.fillStyle='#c0b8a0';c.fillRect(6,2,4,4);
+      c.fillStyle='#332211';c.fillRect(7,3,1,1);c.fillRect(9,3,1,1);
+      c.fillStyle='#998877';c.fillRect(6,0,1,3);c.fillRect(9,0,1,3);
+      c.fillStyle='rgba(180,170,150,0.2)';c.fillRect(6,10,4,2);
+    } else if (type === 'hornet') {
+      const wo = Math.sin(frame*0.4)*2;
+      c.fillStyle='rgba(220,140,40,0.3)';c.fillRect(-1,1+wo,6,5);c.fillRect(11,1+wo,6,5);
+      c.fillStyle='#dd8800';c.fillRect(3,3,10,9);
+      c.fillStyle='#111';c.fillRect(3,5,10,1);c.fillRect(3,7,10,1);c.fillRect(3,9,10,1);
+      c.fillStyle='#dd8800';c.fillRect(4,0,8,5);
+      c.fillStyle='#111';c.fillRect(5,1,3,2);c.fillRect(9,1,3,2);
+      c.fillStyle='#ff4400';c.fillRect(6,1,1,1);c.fillRect(10,1,1,1);
+      c.fillStyle='#993300';c.fillRect(6,12,4,3);c.fillRect(7,14,2,2);
+    } else if (type === 'mite') {
+      c.fillStyle='#8b3a2a';c.fillRect(2,5,12,9);
+      c.fillStyle='#6b2a1a';c.fillRect(3,6,10,7);
+      c.fillStyle='#9b4a3a';c.fillRect(4,4,8,3);
+      c.fillStyle='#5b1a0a';c.fillRect(5,8,2,2);c.fillRect(9,8,2,2);
+      c.fillStyle='#222';c.fillRect(5,5,2,1);c.fillRect(9,5,2,1);
+      c.fillStyle='#6b2a1a';
+      const lp=Math.sin(frame*0.1);
+      c.fillRect(1,8+lp,2,1);c.fillRect(13,8-lp,2,1);
+      c.fillRect(0,10-lp,2,1);c.fillRect(14,10+lp,2,1);
+      c.fillRect(1,12+lp,2,1);c.fillRect(13,12-lp,2,1);
+    }
+    // Health bar
+    if (hp < maxHp) {
+      c.fillStyle='rgba(0,0,0,0.5)';c.fillRect(-1,-3,18,3);
+      const pct = Math.max(0, hp/maxHp);
+      c.fillStyle = pct > 0.5 ? '#4a4' : pct > 0.25 ? '#aa4' : '#a44';
+      c.fillRect(-1,-3,18*pct,3);
+    }
+    c.restore();
+  },
+
+  drone(c, d) {
+    if (!d.alive) return;
+    const wo = Math.sin(d.frame*0.6);
+    const pulse = Math.sin(d.frame*0.1)*0.3+0.7;
+    // Mechanical wings — small angular with energy glow
+    const wingA = d.state==='attack' ? `rgba(255,100,50,${0.35+pulse*0.15})` :
+                  d.state==='burrow' ? `rgba(100,255,100,${0.35+pulse*0.15})` :
+                  `rgba(80,180,255,${0.25+pulse*0.1})`;
+    c.fillStyle=wingA;
+    c.fillRect(d.x-3, d.y+wo-1, 3, 2); c.fillRect(d.x+4, d.y+wo-1, 3, 2);
+    // Wing struts
+    c.fillStyle='#556'; c.fillRect(d.x-1, d.y+wo, 1, 1); c.fillRect(d.x+4, d.y+wo, 1, 1);
+    // Metal body
+    c.fillStyle='#667'; c.fillRect(d.x, d.y, 4, 3);
+    // Armor plate stripe
+    c.fillStyle = d.state==='attack' ? '#aa6600' : d.state==='burrow' ? '#66aa00' : '#8a7020';
+    c.fillRect(d.x, d.y+1, 4, 1);
+    // LED indicator
+    c.fillStyle = d.state==='attack' ? `rgba(255,80,30,${pulse})` :
+                  d.state==='burrow' ? `rgba(80,255,50,${pulse})` :
+                  `rgba(0,200,255,${pulse})`;
+    c.fillRect(d.x+1, d.y, 2, 1);
+    // Tiny thruster glow
+    c.fillStyle=`rgba(0,150,255,${0.15+Math.sin(d.frame*0.3)*0.1})`;
+    c.fillRect(d.x+1, d.y+3, 2, 1);
+  }
+};
+
+// ======================== DRONE STATS ========================
+const DroneStats = {
+  droneHp: 1,      // drone hit points multiplier
+  droneAtk: 1,     // drone damage multiplier
+  droneDef: 1,     // drone damage reduction
+  droneSpd: 1,     // drone movement speed
+  queenAtk: 1,     // queen stinger damage multiplier
+  queenDef: 1,     // queen damage reduction
+  count: 1.2,      // breeding yield multiplier
+  reset() { this.droneHp=1;this.droneAtk=1;this.droneDef=1;this.droneSpd=1;this.queenAtk=1;this.queenDef=1;this.count=1.2; }
+};
+
+// ======================== BREED MENU ========================
+const BreedMenu = {
+  active: false,
+  phase: 'stat',    // 'stat' first, then 'count'
+  corpse: null,
+  emergency: false,
+  count: 1,
+  maxCount: 0,
+  statIdx: 0,
+  stats: ['regen','droneHp','droneAtk','droneDef','droneSpd','queenAtk','queenDef','count'],
+  labels: ['REGENERATE','DRONE HP','DRONE ATK','DRONE DEF','DRONE SPD','QUEEN ATK','QUEEN DEF','YIELD'],
+  icons: ['\u2742','\u2665','\u2694','\u26e8','\u26a1','\u2655','\u2656','\u2726'],
+  colors: ['#4f4','#0f8','#f80','#08f','#ff0','#f84','#48f','#f0f'],
+  inputCooldown: 0,
+
+  open(corpse, maxDrones, isEmergency) {
+    this.active = true;
+    this.phase = 'stat';
+    this.corpse = corpse;
+    this.emergency = !!isEmergency;
+    this.count = Math.max(1, Math.ceil(maxDrones / 2));
+    this.maxCount = maxDrones;
+    this.statIdx = 0;
+  },
+
+  close() { this.active = false; this.corpse = null; this.emergency = false; },
+
+  _pendingKey: null,
+
+  _onKey(code) {
+    if (!this.active) return;
+    if (this.phase === 'stat') {
+      if (code==='ArrowUp'||code==='KeyW') this.statIdx = (this.statIdx - 1 + 8) % 8;
+      else if (code==='ArrowDown'||code==='KeyS') this.statIdx = (this.statIdx + 1) % 8;
+      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') this.phase = 'count';
+      else if (code==='Escape') this.close();
+    } else if (this.phase === 'count') {
+      if (code==='ArrowLeft'||code==='KeyA') this.count = Math.max(1, this.count - 1);
+      else if (code==='ArrowRight'||code==='KeyD') this.count = Math.min(this.maxCount, this.count + 1);
+      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') this.confirm();
+      else if (code==='Escape') this.phase = 'stat';
+    }
+  },
+
+  handleInput() {
+    // Fallback for touch controls (touch buttons don't fire real keydown events)
+    if ('ontouchstart' in window) {
+      if (Input.pressed('ArrowUp')||Input.pressed('KeyW')) this._onKey('ArrowUp');
+      if (Input.pressed('ArrowDown')||Input.pressed('KeyS')) this._onKey('ArrowDown');
+      if (Input.pressed('ArrowLeft')||Input.pressed('KeyA')) this._onKey('ArrowLeft');
+      if (Input.pressed('ArrowRight')||Input.pressed('KeyD')) this._onKey('ArrowRight');
+      if (Input.pressed('KeyX')||Input.pressed('KeyZ')) this._onKey('KeyX');
+      if (Input.pressed('Space')) this._onKey('Space');
+      if (Input.pressed('Escape')) this._onKey('Escape');
+    }
+  },
+
+  confirm() {
+    const stat = this.stats[this.statIdx];
+    const isRegen = stat === 'regen';
+    const col = this.emergency ? '#f44' : this.colors[this.statIdx];
+    const returnCount = isRegen ? Math.round(this.count * DroneStats.count) : Math.floor(this.count / 2);
+    // Increase stat (skip for regen)
+    if (!isRegen) DroneStats[stat] += 0.01 * this.count;
+    // Pay the cost: ALL drones consumed
+    if (this.emergency) {
+      const q = Game.queen;
+      q.hp -= this.count;
+      q.invincible = Math.max(q.invincible, 30);
+      Game.screenShake = 6;
+      Bridge.vibrate(60);
+      Game.particles.emit(q.x+7, q.y+7, 8, '#f44', {speed:3,up:1,life:18,sz:2});
+      Game.particles.emit(q.x+7, q.y+7, 5, '#0cf', {speed:2,up:2,life:12,sz:1});
+      if (isRegen) Game.showPopup('EMERGENCY REGEN!  (-' + this.count + ' HP)');
+      else Game.showPopup(this.labels[this.statIdx] + ' +' + this.count + '%  (-' + this.count + ' HP, ' + returnCount + ' return)');
+    } else {
+      let removed = 0;
+      for (let i = Game.drones.length - 1; i >= 0 && removed < this.count; i--) {
+        if (Game.drones[i].alive && Game.drones[i].state === 'orbit') {
+          Game.particles.emit(Game.drones[i].x, Game.drones[i].y, 4, col, {speed:2,up:1,life:12,sz:2});
+          Game.drones[i].alive = false;
+          Game.drones.splice(i, 1);
+          removed++;
+        }
+      }
+      if (isRegen) Game.showPopup('REGENERATING ' + returnCount + ' DRONES');
+      else Game.showPopup(this.labels[this.statIdx] + ' +' + this.count + '% (lose ' + (this.count - returnCount) + ', ' + returnCount + ' return)');
+    }
+    // Breed returning drones from corpse after incubation
+    this.corpse.breeding = true;
+    this.corpse.dronesInside = returnCount;
+    if (isRegen) {
+      Game.particles.emit(this.corpse.x+8, this.corpse.y+10, 12, '#4f4', {speed:3,up:2,life:18,sz:2});
+    } else {
+      Game.particles.emit(this.corpse.x+8, this.corpse.y+10, 10, col, {speed:2,up:1,life:15,sz:2});
+    }
+    Bridge.vibrate(20);
+    this.close();
+  },
+
+  draw(c, frame) {
+    if (!this.active) return;
+    const W = C.VIEW_W, H = C.VIEW_H;
+    // Dark overlay
+    c.fillStyle = 'rgba(5,4,2,0.8)';
+    c.fillRect(0, 0, W, H);
+
+    // Panel
+    const pw = 220, ph = 180, px = (W-pw)/2, py = (H-ph)/2 - 10;
+    // Panel bg
+    c.fillStyle = 'rgba(30,24,10,0.95)';
+    c.fillRect(px, py, pw, ph);
+    c.strokeStyle = this.emergency ? '#882222' : '#886622';
+    c.lineWidth = 1;
+    c.strokeRect(px, py, pw, ph);
+    // Inner border glow
+    c.strokeStyle = this.emergency ? 'rgba(255,60,60,0.2)' : 'rgba(0,180,255,0.15)';
+    c.strokeRect(px+2, py+2, pw-4, ph-4);
+
+    c.font = 'bold 9px monospace';
+    c.textAlign = 'center';
+
+    if (this.phase === 'stat') {
+      // Title
+      if (this.emergency) {
+        const wp = Math.sin(frame * 0.1) * 0.3 + 0.7;
+        c.fillStyle = 'rgba(255,60,60,' + wp + ')';
+        c.fillText('EMERGENCY — CHOOSE UPGRADE', W/2, py+14);
+      } else {
+        c.fillStyle = '#ddaa00';
+        c.fillText('CHOOSE UPGRADE', W/2, py+14);
+      }
+      c.fillStyle = '#556';
+      c.font = '7px monospace';
+      c.fillText(this.corpse.type.toUpperCase() + ' CORPSE', W/2, py+24);
+
+      // Stat options (8 items)
+      for (let i = 0; i < 8; i++) {
+        const sy = py + 32 + i * 15;
+        const sel = i === this.statIdx;
+        if (sel) {
+          c.fillStyle = 'rgba(0,180,255,0.1)';
+          c.fillRect(px + 8, sy - 6, pw - 16, 15);
+          c.strokeStyle = this.colors[i];
+          c.lineWidth = 0.5;
+          c.strokeRect(px + 8, sy - 6, pw - 16, 15);
+        }
+        c.font = sel ? 'bold 8px monospace' : '7px monospace';
+        c.fillStyle = sel ? this.colors[i] : '#665533';
+        c.textAlign = 'left';
+        c.fillText(this.icons[i] + ' ' + this.labels[i], px + 14, sy + 2);
+        c.textAlign = 'right';
+        c.fillStyle = sel ? '#ccc' : '#554';
+        c.font = '6px monospace';
+        if (this.stats[i] === 'regen') {
+          c.fillText(sel ? 'breed new drones' : '', px + pw - 14, sy + 2);
+        } else {
+          const cur = DroneStats[this.stats[i]];
+          c.fillText(Math.round(cur*100) + '%' + (sel && this.stats[i]!=='count' ? '  (half return)' : ''), px + pw - 14, sy + 2);
+        }
+      }
+      c.textAlign = 'center';
+      c.fillStyle = '#556';
+      c.font = '7px monospace';
+      c.fillText('\u2191\u2193 SELECT    X/SPACE NEXT    ESC CANCEL', W/2, py + ph - 8);
+
+    } else if (this.phase === 'count') {
+      // Title
+      const isRegen = this.stats[this.statIdx] === 'regen';
+      const statLabel = this.labels[this.statIdx];
+      c.fillStyle = this.colors[this.statIdx];
+      c.fillText(this.icons[this.statIdx] + ' ' + statLabel, W/2, py+16);
+      c.fillStyle = '#887744';
+      c.font = '7px monospace';
+      if (isRegen) c.fillText('invest drones to breed', W/2, py+27);
+      else c.fillText('all spent, half return after incubation', W/2, py+27);
+
+      // Count display
+      c.font = 'bold 14px monospace';
+      c.fillStyle = this.emergency ? '#f44' : '#0cf';
+      c.fillText(this.count, W/2, py+55);
+      c.font = '8px monospace';
+      c.fillStyle = this.emergency ? '#aa4444' : '#776633';
+      c.fillText(this.emergency ? 'of ' + this.maxCount + ' HP' : 'of ' + this.maxCount + ' drones', W/2, py+67);
+
+      // Arrows
+      c.font = 'bold 12px monospace';
+      const ac = this.emergency ? '#ff6644' : '#ddaa00';
+      c.fillStyle = this.count > 1 ? ac : '#443322';
+      c.fillText('\u25C0', W/2 - 40, py+55);
+      c.fillStyle = this.count < this.maxCount ? ac : '#443322';
+      c.fillText('\u25B6', W/2 + 40, py+55);
+
+      // Preview
+      c.font = '7px monospace';
+      if (isRegen) {
+        const out = Math.round(this.count * DroneStats.count);
+        c.fillStyle = '#4f4';
+        c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' drones') + '  \u2192  +' + out + ' new drones', W/2, py+82);
+      } else {
+        const returnHalf = Math.floor(this.count / 2);
+        const netLoss = this.count - returnHalf;
+        c.fillStyle = '#889';
+        c.fillText('SPEND: ' + this.count + '  |  ' + returnHalf + ' return  |  NET COST: ' + netLoss, W/2, py+82);
+        const cur = DroneStats[this.stats[this.statIdx]];
+        const preview = cur + 0.01 * this.count;
+        c.fillStyle = this.colors[this.statIdx];
+        c.fillText(Math.round(cur*100) + '% \u2192 ' + Math.round(preview*100) + '%  (+' + this.count + '%)', W/2, py+95);
+      }
+
+      if (this.emergency) {
+        c.fillStyle = '#f66';
+        c.fillText('\u2665 ' + Game.queen.hp + ' \u2192 ' + (Game.queen.hp - actualCost), W/2, py+108);
+      }
+
+      c.fillStyle = '#556';
+      c.fillText('\u2190\u2192 ADJUST    X/SPACE CONFIRM    ESC BACK', W/2, py + ph - 8);
+    }
+
+    // Pulsing hex decorations
+    const pulse = Math.sin(frame * 0.05) * 0.3 + 0.7;
+    c.strokeStyle = this.emergency ? `rgba(255,60,60,${pulse*0.25})` : `rgba(0,180,255,${pulse * 0.2})`;
+    c.lineWidth = 0.5;
+    Spr._hex(c, px + 10, py + 10, 5); c.stroke();
+    Spr._hex(c, px + pw - 10, py + 10, 5); c.stroke();
+    Spr._hex(c, px + 10, py + ph - 10, 5); c.stroke();
+    Spr._hex(c, px + pw - 10, py + ph - 10, 5); c.stroke();
+  }
+};
+
+// ======================== ENTITIES ========================
+
+class Drone {
+  constructor(owner) {
+    this.owner = owner; this.x = owner.x+7; this.y = owner.y+7;
+    this.alive = true; this.hp = Math.max(1, Math.round(DroneStats.droneHp));
+    this.angle = Math.random()*Math.PI*2;
+    this.dist = 10+Math.random()*18;
+    this.speed = 0.025+Math.random()*0.02;
+    this.frame = Math.random()*60|0;
+    this.attackTarget = null; this.burrowTarget = null;
+    this.state = 'orbit';
+  }
+  update(enemies, corpses) {
+    if (!this.alive) return; this.frame++;
+    if (this.state==='burrow' && this.burrowTarget) {
+      const dx=this.burrowTarget.x+8-this.x, dy=this.burrowTarget.y+8-this.y;
+      const d=Math.hypot(dx,dy);
+      if (d>3) { const sm=DroneStats.droneSpd; this.x+=dx/d*3*sm; this.y+=dy/d*3*sm }
+      else {
+        this.burrowTarget.breeding=true; this.burrowTarget.dronesInside++;
+        this.alive=false;
+        Game.particles.emit(this.burrowTarget.x+8,this.burrowTarget.y+8,4,C.COLORS.honey,{speed:1,life:12,sz:1});
+      }
+      return;
+    }
+    if (this.state==='attack') {
+      if (!this.attackTarget||!this.attackTarget.alive) { this.attackTarget=null; this.state='orbit' }
+      else {
+        const dx=this.attackTarget.x+8-this.x, dy=this.attackTarget.y+8-this.y;
+        const d=Math.hypot(dx,dy);
+        if (d>3) { const sm=DroneStats.droneSpd; this.x+=dx/d*2.5*sm; this.y+=dy/d*2.5*sm }
+      }
+      return;
+    }
+    // Look for nearby enemies
+    const CMD=65;
+    if (!this.attackTarget) {
+      let best=Infinity;
+      enemies.forEach(e => { if (!e.alive) return;
+        const dq=Math.hypot(e.x+8-this.owner.x-7,e.y+8-this.owner.y-7);
+        if (dq<CMD) { const dd=Math.hypot(e.x-this.x,e.y-this.y); if(dd<best){best=dd;this.attackTarget=e} }
+      });
+      if (this.attackTarget) { this.state='attack'; return }
+    }
+    // Orbit
+    this.angle+=this.speed;
+    const tx=this.owner.x+7+Math.cos(this.angle)*this.dist;
+    const ty=this.owner.y+7+Math.sin(this.angle)*this.dist;
+    this.x+=(tx-this.x)*0.1; this.y+=(ty-this.y)*0.1;
+  }
+  takeDamage(dmg) {
+    const reduced = Math.max(1, Math.round(dmg / DroneStats.droneDef));
+    this.hp -= reduced;
+    if (this.hp <= 0) { this.alive = false; return true; }
+    return false;
+  }
+  getBounds() { return {x:this.x-2,y:this.y-2,w:4,h:4} }
+}
+
+class Corpse {
+  constructor(x,y,type) {
+    this.x=x;this.y=y;this.type=type;this.alive=true;this.alpha=1;this.life=3600;
+    this.interactable=true;this.draining=false;this.breeding=false;
+    this.breedTimer=0;this.dronesInside=0;this.settled=false;
+  }
+  update() {
+    if(!this.alive)return;
+    if(!this.settled) this.settled=true;
+    if(this.draining){this.alpha-=0.02;if(this.alpha<=0)this.alive=false}
+    if(this.breeding){
+      this.breedTimer++;
+      this.x+=Math.sin(this.breedTimer*0.5)*0.5;
+      if(this.breedTimer>180)this.alpha=Math.max(0.15,1-(this.breedTimer-180)/50);
+    }
+    if(!this.breeding){this.life--;if(this.life<=0){this.alpha-=0.01;if(this.alpha<=0)this.alive=false}}
+  }
+  draw(c) {
+    if(!this.alive)return;
+    c.save();c.globalAlpha=this.alpha;c.translate(this.x|0,this.y|0);
+    c.fillStyle='#3a2a1a';c.fillRect(0,10,16,6);c.fillStyle='#2a1a0a';c.fillRect(2,12,12,3);
+    c.fillStyle='#666';c.fillRect(5,11,1,1);c.fillRect(8,11,1,1);c.fillRect(11,11,1,1);
+    if(this.draining||this.breeding){
+      const pulse=Math.sin(Date.now()/80)*0.3+0.7;
+      c.globalAlpha=this.alpha*pulse;
+      c.fillStyle=this.draining?'#ff8800':C.COLORS.honey;c.fillRect(2,8,12,2);
+    }
+    c.restore();
+  }
+  getBounds() { return {x:this.x-4,y:this.y-4,w:24,h:24} }
+}
+
+class Pickup {
+  constructor(x,y,item) {
+    this.x=x;this.y=y;this.item=item;this.alive=true;this.life=500;
+    this.vy=-2;this.settled=false;this.bob=0;
+  }
+  update() {
+    if(!this.alive)return;
+    if(!this.settled){this.vy*=0.9;this.y+=this.vy;this.settled=Math.abs(this.vy)<0.1}
+    this.bob++;this.life--;
+    if(this.life<=0)this.alive=false;
+    if(Phys.overlap(this.getBounds(),Game.queen.getBounds()))this.collect();
+  }
+  collect() {
+    if(!this.alive)return; this.alive=false;
+    if(this.item==='honey'){Game.honey=Math.min(Game.honey+10,Game.maxHoney)}
+    else if(this.item==='royal_jelly'){Game.royalJelly++}
+    else if(this.item==='heart'){Game.queen.hp=Math.min(Game.queen.hp+1,Game.queen.maxHp)}
+    Game.showPopup('+ '+this.item.replace('_',' ').toUpperCase());
+    Game.particles.emit(this.x+4,this.y+4,6,C.COLORS.honey,{speed:2,life:15,sz:2});
+    Bridge.vibrate(10);
+  }
+  draw(c) {
+    if(!this.alive)return;
+    const b=Math.sin(this.bob*0.08)*2;
+    const a=this.life<60?this.life/60:1;c.globalAlpha=a;
+    c.fillStyle=this.item==='royal_jelly'?'#bb66ff':this.item==='heart'?'#ff4444':C.COLORS.honey;
+    c.fillRect(this.x,this.y+b-1,8,8);
+    c.fillStyle='#fff';c.fillRect(this.x+2,this.y+b+1,4,4);
+    c.globalAlpha=1;
+  }
+  getBounds() { return {x:this.x-2,y:this.y-2,w:12,h:12} }
+}
+
+class Enemy {
+  constructor(d) {
+    this.type=d.type;this.x=d.x;this.y=d.y;this.w=16;this.h=16;
+    this.patrolL=d.patrolL;this.patrolR=d.patrolR;
+    this.dir=d.dir||1;this.alive=true;this.frame=Math.random()*60|0;
+    this.vx=0;this.vy=0;this.invincible=0;
+    this.hitTimer=0;
+    const stats = Enemy.TYPES[d.type] || {};
+    this.hp=d.hp||stats.hp||2;this.maxHp=this.hp;
+    this.speed=d.speed||stats.speed||0.6;
+    this.damage=d.damage||stats.damage||1;
+    this.flying=stats.flying||false;
+    this.xpValue=stats.xp||10;
+    this.loot=stats.loot||['honey'];
+    this.targetRes=stats.targetRes||false;
+    this.aggro=false;
+  }
+  update() {
+    if(!this.alive)return;this.frame++;
+    if(this.hitTimer>0)this.hitTimer--;
+    if(this.invincible>0)this.invincible--;
+    let spd=this.speed;
+    // Aggression scales with fewer drones — 0 drones = max aggro
+    const orbitDrones = Game.drones.filter(d=>d.alive&&d.state==='orbit').length;
+    const aggroChance = orbitDrones === 0 ? 1.0 : Math.max(0.1, 1.0 - orbitDrones / 30);
+    const qx = Game.queen.x + 7, qy = Game.queen.y + 7;
+    const dx = qx - (this.x + 8), dy = qy - (this.y + 8);
+    const dist = Math.hypot(dx, dy);
+    const detectRange = orbitDrones === 0 ? 200 : Math.max(60, 150 - orbitDrones * 3);
+    // Find nearest resource to raid
+    let resTx=-1,resTy=-1,resDist=999;
+    if(this.targetRes){
+      const room=Game.world.rooms[Game.world.curKey];
+      if(room){const rH=room.rh||C.ROOM_H,rW=room.rw||C.ROOM_W;for(let ry=0;ry<rH;ry++)for(let rx=0;rx<rW;rx++){
+        const t=room.tiles[ry][rx];
+        if(t===4||t===9){const rd=Math.hypot(rx*C.TILE+8-this.x-8,ry*C.TILE+8-this.y-8);if(rd<resDist){resDist=rd;resTx=rx;resTy=ry}}
+      }}
+    }
+    // Targeting: wasps always target queen; others target resources first, queen if aggro'd
+    const isWasp = this.type === 'wasp';
+    const wantsQueen = isWasp || this.aggro;
+    const chasingQueen = wantsQueen && dist < detectRange;
+    const chasingRes = !chasingQueen && resTx >= 0 && resDist < 250;
+    let tx=0,ty=0,chasing=false;
+    if(chasingQueen){tx=dx;ty=dy;chasing=true;spd*=(1+aggroChance*0.7)}
+    else if(chasingRes){tx=resTx*C.TILE+8-this.x-8;ty=resTy*C.TILE+8-this.y-8;chasing=true;spd*=1.1}
+    // 2D top-down movement
+    if(chasing){
+      const cd=Math.hypot(tx,ty);
+      if(cd>5){this.x+=(tx/cd)*spd;this.y+=(ty/cd)*spd}
+    }else{
+      this.x+=this.dir*spd;
+      this.y+=Math.sin(this.frame*0.03)*0.3;
+    }
+    // Wall collision
+    const etx1=((this.x+2)/C.TILE)|0,etx2=((this.x+this.w-2)/C.TILE)|0;
+    const ety1=((this.y+2)/C.TILE)|0,ety2=((this.y+this.h-2)/C.TILE)|0;
+    for(let ty=ety1;ty<=ety2;ty++)for(let tx=etx1;tx<=etx2;tx++){
+      if(Phys.solid(tx,ty)){
+        const cx=tx*C.TILE+8,cy=ty*C.TILE+8,ex=this.x+8,ey=this.y+8;
+        if(Math.abs(ex-cx)>Math.abs(ey-cy)){this.x+=(ex<cx?-1:1)*2;this.dir*=-1}
+        else this.y+=(ey<cy?-1:1)*2;
+      }
+    }
+    if(!chasing){if(this.x<=this.patrolL)this.dir=1;if(this.x>=this.patrolR)this.dir=-1}
+    // Destroy resource tiles on contact
+    if(this.targetRes){
+      const etx=((this.x+8)/C.TILE)|0,ety=((this.y+8)/C.TILE)|0;
+      const room=Game.world.rooms[Game.world.curKey];
+      if(room&&etx>=0&&etx<(room.rw||C.ROOM_W)&&ety>=0&&ety<(room.rh||C.ROOM_H)){
+        const t=room.tiles[ety][etx];
+        if(t===4||t===9){
+          room.tiles[ety][etx]=0;
+          const px=etx*C.TILE+8,py=ety*C.TILE+8;
+          if(t===4){Game.particles.emit(px,py,10,'#ffcc44',{speed:3,up:1,life:20,sz:2});Game.pickups.push(new Pickup(px-4,py-4,'honey'));Game.showPopup('HONEYCOMB RAIDED!')}
+          else{Game.particles.emit(px,py,12,'#bb66ff',{speed:3,up:2,life:25,sz:2});Game.pickups.push(new Pickup(px-4,py-4,'royal_jelly'));Game.showPopup('ROYAL JELLY STOLEN!')}
+          Bridge.vibrate(30);Game.screenShake=4;
+        }
+      }
+    }
+  }
+  draw(c) {
+    if(!this.alive)return;
+    if(this.hitTimer>0&&this.hitTimer%4<2)return;
+    Spr.enemy(c,this.x,this.y,this.type,this.frame,this.hp,this.maxHp);
+  }
+  getBounds() { return {x:this.x+2,y:this.y+3,w:this.w-4,h:this.h-3} }
+  hit(d) {
+    if(this.invincible>0)return false;
+    this.hp-=d;this.hitTimer=20;if(this.hp<=0)this.alive=false;return true;
+  }
+}
+Enemy.TYPES = {
+  hornet: {hp:5, speed:0.9, damage:2, flying:true,  xp:20, loot:['honey','royal_jelly'], targetRes:true},
+  wasp:   {hp:2, speed:1.4, damage:1, flying:true,  xp:10, loot:['honey'], targetRes:true},
+  mite:   {hp:6, speed:0.3, damage:1, flying:false, xp:18, loot:['royal_jelly'], targetRes:true},
+  moth:   {hp:1, speed:0.9, damage:1, flying:true,  xp:8,  loot:['honey'], targetRes:true},
+  beetle: {hp:3, speed:0.5, damage:1, flying:false, xp:12, loot:['honey','honey'], targetRes:true}
+};
+
+// ======================== WAVE SYSTEM ========================
+const Waves = {
+  current: 0, timer: 0, spawnTimer: 0, active: false,
+  enemiesLeft: 0, totalEnemies: 0, betweenWaves: true, betweenTimer: 300,
+  defs: [
+    {enemies:[{type:'wasp',count:3}], spawnRate:90},
+    {enemies:[{type:'wasp',count:4},{type:'mite',count:2}], spawnRate:75},
+    {enemies:[{type:'wasp',count:3},{type:'beetle',count:2}], spawnRate:70},
+    {enemies:[{type:'moth',count:5},{type:'wasp',count:3}], spawnRate:60},
+    {enemies:[{type:'mite',count:4},{type:'beetle',count:3},{type:'wasp',count:3}], spawnRate:50},
+    {enemies:[{type:'wasp',count:6},{type:'moth',count:4},{type:'beetle',count:2}], spawnRate:45},
+    {enemies:[{type:'mite',count:5},{type:'beetle',count:4},{type:'wasp',count:4},{type:'moth',count:3}], spawnRate:40},
+  ],
+  _queue: [],
+  startWave() {
+    if(this.current >= this.defs.length) {
+      // Endless scaling after defined waves
+      const scale = 1 + (this.current - this.defs.length) * 0.3;
+      const types = ['wasp','beetle','moth','ant'];
+      this._queue = [];
+      for(let i=0;i<6+this.current;i++) this._queue.push(types[Math.random()*4|0]);
+      this.spawnTimer = 0; this.active = true; this.betweenWaves = false;
+      this.totalEnemies = this._queue.length; this.enemiesLeft = this.totalEnemies;
+      return;
+    }
+    const w = this.defs[this.current];
+    this._queue = [];
+    w.enemies.forEach(e => { for(let i=0;i<e.count;i++) this._queue.push(e.type) });
+    // Shuffle
+    for(let i=this._queue.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[this._queue[i],this._queue[j]]=[this._queue[j],this._queue[i]]}
+    this.spawnTimer = 0; this.active = true; this.betweenWaves = false;
+    this.totalEnemies = this._queue.length; this.enemiesLeft = this.totalEnemies;
+  },
+  update() {
+    if(this.betweenWaves) {
+      this.betweenTimer--;
+      if(this.betweenTimer<=0) { this.startWave(); }
+      return;
+    }
+    if(!this.active) return;
+    this.timer++;
+    const rate = this.current < this.defs.length ? this.defs[this.current].spawnRate : Math.max(30, 60-this.current*2);
+    if(this._queue.length>0 && this.timer-this.spawnTimer >= rate) {
+      this.spawnTimer = this.timer;
+      const type = this._queue.shift();
+      this._spawnEnemy(type);
+    }
+    // Check wave complete
+    const aliveEnemies = Game.enemies.filter(e=>e.alive).length;
+    if(this._queue.length===0 && aliveEnemies===0) {
+      this.active = false;
+      this.current++;
+      this.betweenWaves = true;
+      this.betweenTimer = 360;
+      Game.showPopup('WAVE '+this.current+' COMPLETE!');
+      Game.particles.emit(Game.queen.x+7,Game.queen.y+7,20,C.COLORS.queenLight,{speed:4,up:3,life:30,sz:2});
+      Bridge.vibrate(50);
+      // Bonus
+      Game.honey = Math.min(Game.honey+20, Game.maxHoney);
+    }
+  },
+  _spawnEnemy(type) {
+    const room = Game.world.rooms[Game.world.curKey];
+    if(!room) return;
+    // Find spawn point at room edges
+    const side = Math.random()>0.5?'left':'right';
+    const sx = side==='left'?C.TILE*2:C.VIEW_W-C.TILE*3;
+    const sy = C.TILE*(3+Math.random()*8|0);
+    const pL = Math.max(C.TILE*2, sx-C.TILE*6);
+    const pR = Math.min(C.VIEW_W-C.TILE*3, sx+C.TILE*6);
+    Game.enemies.push(new Enemy({type, x:sx, y:sy, patrolL:pL, patrolR:pR, dir:side==='left'?1:-1}));
+    Game.particles.emit(sx+8,sy+8,8,'#ff4444',{speed:3,life:15,sz:2});
+  }
+};
+
+// ======================== WORLD ========================
+const World = {
+  rooms: {}, curKey: '0,0',
+  transitioning: false, transAlpha: 0, transTarget: null,
+
+  loadRoom(key) {
+    const r = this.rooms[key]; if(!r) return;
+    this.curKey = key;
+    Game.enemies = r.enemies ? r.enemies.map(e => new Enemy({...e})) : [];
+    Game.projectiles = []; Game.corpses = []; Game.pickups = [];
+    Game.queen.visited.add(key);
+    document.getElementById('roomDisplay').textContent = r.name.toUpperCase();
+    // Reset drone positions
+    Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.state='orbit' });
+    // (Waves removed — rooms use static enemy placement)
+  },
+
+  checkTransitions(p) {
+    if(this.transitioning) return;
+    const room = this.rooms[this.curKey];
+    if(!room||!room.transitions) return;
+    // Check if queen is on a hex portal tile (10)
+    const ptx=((p.x+p.w/2)/C.TILE)|0, pty=((p.y+p.h/2)/C.TILE)|0;
+    if(ptx>=0&&ptx<(room.rw||C.ROOM_W)&&pty>=0&&pty<(room.rh||C.ROOM_H)&&room.tiles[pty][ptx]===10) {
+      for(const tr of room.transitions) {
+        if(tr.portalX===ptx&&tr.portalY===pty) {
+          this.transitioning=true; this.transTarget=tr; this.transAlpha=0; return;
+        }
+      }
+    }
+  },
+
+  updateTransition() {
+    if(!this.transitioning) {
+      if(this.transAlpha>0){this.transAlpha-=0.06;if(this.transAlpha<0)this.transAlpha=0}
+      return false;
+    }
+    this.transAlpha+=0.08;
+    if(this.transAlpha>=1) {
+      Game.queen.x=this.transTarget.spawnX;
+      Game.queen.y=this.transTarget.spawnY;
+      this.loadRoom(this.transTarget.target);
+      this.transAlpha=1; this.transitioning=false;
+    }
+    return true;
+  }
+};
+
+// ======================== ROOM DEFINITIONS ========================
+function buildRooms() {
+  function makeGrid(w,h,fn) {
+    const g=[];for(let y=0;y<h;y++){const row=[];for(let x=0;x<w;x++)row.push(fn(x,y));g.push(row)}return g;
+  }
+  // Irregular room: walls at borders + custom shape mask.
+  // Portals (tile=10) are PRESERVED even outside the shape, and a corridor of
+  // open tiles is carved within 2 tiles of any portal so the queen can reach it.
+  function shapeRoom(w,h,shape,inner) {
+    return makeGrid(w,h,(x,y) => {
+      if(x===0||x===w-1||y===0||y===h-1) return 1;
+      const v = inner(x,y);
+      if(v===10) return 10;
+      if(shape&&!shape(x,y)) {
+        // Carve open tiles near portals so the queen can actually walk to them
+        for(let dy=-2;dy<=2;dy++) for(let dx=-2;dx<=2;dx++) {
+          if(Math.abs(dx)+Math.abs(dy)>2) continue;
+          const nx=x+dx, ny=y+dy;
+          if(nx>0&&nx<w-1&&ny>0&&ny<h-1 && inner(nx,ny)===10) return 0;
+        }
+        return 1; // outside shape = wall
+      }
+      return v;
+    });
+  }
+
+  // ============================================================
+  // EXISTING ROOMS — each at least 2x larger than before
+  // ============================================================
+
+  // ROOM 0,0 — Queen's Chamber (50x32, was 30x20 → 2.67x area)
+  const r0w=50,r0h=32;
+  World.rooms['0,0'] = {
+    name: "Queen's Chamber", rw:r0w, rh:r0h,
+    tiles: shapeRoom(r0w,r0h,(x,y)=>{
+      const cx=r0w/2,cy=r0h/2;
+      return Math.pow((x-cx)/(r0w*0.47),2)+Math.pow((y-cy)/(r0h*0.47),2)<1;
+    },(x,y) => {
+      // Royal throne cluster on left side (where Queen begins)
+      if(y>=15&&y<=17&&x>=8&&x<=12) return 4;
+      if(y===14&&(x===9||x===10||x===11)) return 4;
+      if(y===18&&(x===9||x===10||x===11)) return 4;
+      if(y===12&&(x===9||x===11)) return 9;
+      // Side comb clusters
+      if((x===5||x===45)&&y>=14&&y<=18) return 7;
+      if(y===8&&(x===20||x===30)) return 7;
+      if(y===24&&(x===20||x===30)) return 7;
+      // Right-side ornamental comb (where the moth patrols)
+      if(y>=4&&y<=6&&x>=38&&x<=42) return 4;
+      if(y===3&&x===40) return 9;
+      // Honey drips
+      if(y===28&&(x===14||x===36)) return 6;
+      if(y===4&&x===25) return 6;
+      // Portals — west, east, north, south
+      if(x===3&&y===16) return 10;     // → -1,0
+      if(x===46&&y===16) return 10;    // → 1,0
+      if(x===25&&y===3) return 10;     // → 0,-1
+      if(x===25&&y===28) return 10;    // → 0,1
+      return 0;
+    }),
+    // Moth patrols upper-right area, well outside the queen's drone range (CMD=65px)
+    // Queen starts at tile (10, 16) = pixel (160, 256). Moth at (640, 80). Dist ≈ 530px.
+    enemies: [{type:'moth',x:640,y:80,patrolL:560,patrolR:720}],
+    transitions: [
+      {portalX:3,portalY:16,target:'-1,0',spawnX:38*C.TILE,spawnY:15*C.TILE},
+      {portalX:46,portalY:16,target:'1,0',spawnX:5*C.TILE,spawnY:15*C.TILE},
+      {portalX:25,portalY:3,target:'0,-1',spawnX:15*C.TILE,spawnY:38*C.TILE},
+      {portalX:25,portalY:28,target:'0,1',spawnX:26*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ROOM 1,0 — Honey Stores (56x30, was 35x18 → 2.67x area)
+  const r1w=56,r1h=30;
+  World.rooms['1,0'] = {
+    name: 'Honey Stores', rw:r1w, rh:r1h,
+    tiles: shapeRoom(r1w,r1h,(x,y)=>{
+      const cx=r1w/2,cy=r1h/2;
+      return Math.pow((x-cx)/(r1w*0.47),2)+Math.pow((y-cy)/(r1h*0.46),2)<1;
+    },(x,y) => {
+      // Honey storage clusters
+      if(y>=6&&y<=9&&x>=8&&x<=12) return 4;
+      if(y>=6&&y<=9&&x>=42&&x<=46) return 4;
+      if(y>=16&&y<=20&&x>=24&&x<=30) return 4;
+      if(y>=18&&y<=21&&x>=12&&x<=15) return 4;
+      if(y>=18&&y<=21&&x>=40&&x<=43) return 4;
+      // Royal jelly drops
+      if(y===12&&(x===14||x===28||x===42)) return 9;
+      if(y===5&&(x===22||x===34)) return 9;
+      if(y===23&&(x===8||x===47)) return 9;
+      // Honey support pillars
+      if((x===19||x===36)&&(y>=10&&y<=14)) return 7;
+      // Honey drips along the bottom
+      if(y===24&&(x===16||x===28||x===40)) return 6;
+      if(y===25&&x>=22&&x<=24) return 3;
+      if(y===25&&x>=32&&x<=34) return 3;
+      // Portals — west, east, north, south
+      if(x===3&&y===15) return 10;     // → 0,0
+      if(x===52&&y===15) return 10;    // → 2,0
+      if(x===28&&y===3) return 10;     // → 1,-1
+      if(x===28&&y===26) return 10;    // → 1,1
+      return 0;
+    }),
+    enemies: [
+      {type:'wasp',x:280,y:100,patrolL:160,patrolR:560},
+      {type:'wasp',x:600,y:160,patrolL:400,patrolR:780},
+      {type:'moth',x:400,y:80,patrolL:200,patrolR:600},
+      {type:'beetle',x:240,y:360,patrolL:120,patrolR:480},
+      {type:'mite',x:600,y:380,patrolL:440,patrolR:780}
+    ],
+    transitions: [
+      {portalX:3,portalY:15,target:'0,0',spawnX:45*C.TILE,spawnY:16*C.TILE},
+      {portalX:52,portalY:15,target:'2,0',spawnX:5*C.TILE,spawnY:20*C.TILE},
+      {portalX:28,portalY:3,target:'1,-1',spawnX:25*C.TILE,spawnY:28*C.TILE},
+      {portalX:28,portalY:26,target:'1,1',spawnX:23*C.TILE,spawnY:3*C.TILE}
+    ]
+  };
+
+  // ROOM 2,0 — Brood Chamber (46x40, was 28x25 → 2.63x area)
+  const r2w=46,r2h=40;
+  World.rooms['2,0'] = {
+    name: 'Brood Chamber', rw:r2w, rh:r2h,
+    tiles: shapeRoom(r2w,r2h,(x,y)=>{
+      const cx=r2w/2,cy=r2h/2;
+      return Math.pow((x-cx)/(r2w*0.46),2)+Math.pow((y-cy)/(r2h*0.47),2)<1;
+    },(x,y) => {
+      // Royal jelly drops scattered through the brood
+      if(y===6&&(x===12||x===22||x===32)) return 9;
+      if(y===14&&(x===8||x===36)) return 9;
+      if(y===22&&(x===14||x===30)) return 9;
+      if(y===30&&(x===10||x===22||x===34)) return 9;
+      if(y===34&&(x===14||x===30)) return 9;
+      // Brood comb chambers
+      if(y>=10&&y<=12&&x>=14&&x<=19) return 4;
+      if(y>=18&&y<=21&&x>=26&&x<=31) return 4;
+      if(y>=24&&y<=27&&x>=8&&x<=12) return 4;
+      if(y>=27&&y<=30&&x>=33&&x<=37) return 4;
+      // Support pillars
+      if(x===14&&(y===17||y===18)) return 7;
+      if(x===30&&(y===12||y===13)) return 7;
+      if(x===22&&(y===26||y===27)) return 7;
+      if(x===22&&(y===14||y===15)) return 7;
+      // Honey drips
+      if(y===36&&(x===8||x===10||x===36||x===38)) return 3;
+      // Portals — west, east, south
+      if(x===3&&y===20) return 10;     // → 1,0
+      if(x===42&&y===18) return 10;    // → 3,0
+      if(x===23&&y===37) return 10;    // → 2,1
+      return 0;
+    }),
+    enemies: [
+      {type:'hornet',x:300,y:140,patrolL:100,patrolR:600},
+      {type:'mite',x:160,y:480,patrolL:80,patrolR:380},
+      {type:'mite',x:540,y:480,patrolL:380,patrolR:680},
+      {type:'wasp',x:560,y:120,patrolL:380,patrolR:700},
+      {type:'moth',x:120,y:100,patrolL:60,patrolR:480},
+      {type:'beetle',x:380,y:400,patrolL:200,patrolR:600},
+      {type:'beetle',x:160,y:300,patrolL:80,patrolR:340}
+    ],
+    transitions: [
+      {portalX:3,portalY:20,target:'1,0',spawnX:51*C.TILE,spawnY:15*C.TILE},
+      {portalX:42,portalY:18,target:'3,0',spawnX:5*C.TILE,spawnY:18*C.TILE},
+      {portalX:23,portalY:37,target:'2,1',spawnX:18*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ROOM 3,0 — Hive Entrance (64x36, was 40x22 → 2.62x area)
+  const r3w=64,r3h=36;
+  World.rooms['3,0'] = {
+    name: 'Hive Entrance', rw:r3w, rh:r3h,
+    tiles: shapeRoom(r3w,r3h,(x,y)=>{
+      const cx=r3w/2,cy=r3h/2;
+      return Math.pow((x-cx)/(r3w*0.48),2)+Math.pow((y-cy)/(r3h*0.46),2)<1;
+    },(x,y) => {
+      // Massive honeycomb formations
+      if(y===10&&(x===14||x===28||x===42||x===54)) return 4;
+      if(y===18&&(x===10||x===24||x===38||x===52)) return 4;
+      if(y===26&&(x===18||x===32||x===46)) return 4;
+      // Royal jelly
+      if(y===8&&(x===32||x===20)) return 9;
+      if(y===24&&(x===14||x===54)) return 9;
+      if(y===14&&x===46) return 9;
+      if(y===28&&x===28) return 9;
+      // Pillars
+      if(x===22&&(y===12||y===13)) return 7;
+      if(x===44&&(y===22||y===23)) return 7;
+      if(x===34&&(y===6||y===7)) return 7;
+      // Honey drips at the entrance
+      if(y===32&&x>=28&&x<=34) return 3;
+      if(y===32&&x>=46&&x<=48) return 3;
+      // Portals — west, east, south
+      if(x===3&&y===18) return 10;     // → 2,0
+      if(x===60&&y===18) return 10;    // → 4,0
+      if(x===32&&y===33) return 10;    // → 3,1
+      return 0;
+    }),
+    enemies: [
+      {type:'hornet',x:240,y:120,patrolL:80,patrolR:840},
+      {type:'hornet',x:760,y:240,patrolL:480,patrolR:920},
+      {type:'wasp',x:160,y:200,patrolL:80,patrolR:540},
+      {type:'wasp',x:700,y:90,patrolL:440,patrolR:920},
+      {type:'mite',x:480,y:480,patrolL:160,patrolR:820},
+      {type:'beetle',x:860,y:480,patrolL:640,patrolR:960},
+      {type:'moth',x:380,y:80,patrolL:120,patrolR:820},
+      {type:'beetle',x:90,y:480,patrolL:60,patrolR:420},
+      {type:'mite',x:600,y:380,patrolL:380,patrolR:840}
+    ],
+    transitions: [
+      {portalX:3,portalY:18,target:'2,0',spawnX:41*C.TILE,spawnY:18*C.TILE},
+      {portalX:60,portalY:18,target:'4,0',spawnX:5*C.TILE,spawnY:14*C.TILE},
+      {portalX:32,portalY:33,target:'3,1',spawnX:25*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ROOM 0,1 — Deep Comb (52x40, was 32x24 → 2.71x area)
+  const rdw=52,rdh=40;
+  World.rooms['0,1'] = {
+    name: 'Deep Comb', rw:rdw, rh:rdh,
+    tiles: shapeRoom(rdw,rdh,(x,y)=>{
+      const cx=rdw/2,cy=rdh/2;
+      const wobble=Math.sin(y*0.4)*3;
+      return Math.pow((x-cx+wobble)/(rdw*0.46),2)+Math.pow((y-cy)/(rdh*0.47),2)<1;
+    },(x,y) => {
+      // Stacked comb shelves
+      if(y>=8&&y<=10&&x>=12&&x<=18) return 4;
+      if(y>=8&&y<=10&&x>=32&&x<=38) return 4;
+      if(y>=18&&y<=21&&x>=22&&x<=28) return 4;
+      if(y>=26&&y<=29&&x>=10&&x<=15) return 4;
+      if(y>=26&&y<=29&&x>=36&&x<=41) return 4;
+      // Royal jelly pockets
+      if(y===14&&(x===14||x===36)) return 9;
+      if(y===24&&(x===10||x===42)) return 9;
+      if(y===32&&(x===20||x===32)) return 9;
+      if(y===6&&x===26) return 9;
+      // Pillars
+      if((x===20||x===32)&&(y===15||y===16)) return 7;
+      if((x===14||x===38)&&(y===22||y===23)) return 7;
+      // Drips
+      if(y===34&&x>=22&&x<=28) return 3;
+      // Portals — north, south
+      if(x===26&&y===3) return 10;     // → 0,0
+      if(x===26&&y===37) return 10;    // → 0,2
+      return 0;
+    }),
+    enemies: [
+      {type:'mite',x:200,y:260,patrolL:80,patrolR:520},
+      {type:'mite',x:600,y:260,patrolL:420,patrolR:780},
+      {type:'beetle',x:380,y:480,patrolL:200,patrolR:640},
+      {type:'wasp',x:280,y:100,patrolL:100,patrolR:720},
+      {type:'moth',x:640,y:140,patrolL:360,patrolR:780},
+      {type:'hornet',x:480,y:200,patrolL:200,patrolR:740},
+      {type:'wasp',x:160,y:380,patrolL:60,patrolR:440}
+    ],
+    transitions: [
+      {portalX:26,portalY:3,target:'0,0',spawnX:25*C.TILE,spawnY:27*C.TILE},
+      {portalX:26,portalY:37,target:'0,2',spawnX:28*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ============================================================
+  // 10 NEW ROOMS — extending the hive in all directions
+  // ============================================================
+
+  // ROOM -1,0 — Ancient Hive (44x30) — west of Queen's Chamber, crumbling old chambers
+  const rAw=44,rAh=30;
+  World.rooms['-1,0'] = {
+    name: 'Ancient Hive', rw:rAw, rh:rAh,
+    tiles: shapeRoom(rAw,rAh,(x,y)=>{
+      const cx=rAw/2,cy=rAh/2;
+      return Math.pow((x-cx)/(rAw*0.46),2)+Math.pow((y-cy)/(rAh*0.46),2)<1;
+    },(x,y) => {
+      // Crumbled comb piles
+      if(y>=8&&y<=10&&x>=8&&x<=11) return 4;
+      if(y>=12&&y<=14&&x>=18&&x<=21) return 4;
+      if(y>=18&&y<=21&&x>=10&&x<=13) return 4;
+      if(y>=20&&y<=22&&x>=28&&x<=32) return 4;
+      // Old jelly remnants
+      if(y===6&&(x===14||x===28)) return 9;
+      if(y===16&&(x===8||x===34)) return 9;
+      if(y===24&&x===20) return 9;
+      // Cracked pillars
+      if(x===15&&(y===15||y===16)) return 7;
+      if(x===28&&(y===10||y===11)) return 7;
+      if(y===26&&(x===14||x===28)) return 3;
+      // Portal — east only
+      if(x===40&&y===15) return 10;    // → 0,0
+      return 0;
+    }),
+    enemies: [
+      {type:'beetle',x:200,y:160,patrolL:80,patrolR:380},
+      {type:'mite',x:480,y:340,patrolL:300,patrolR:640},
+      {type:'moth',x:300,y:80,patrolL:120,patrolR:560},
+      {type:'wasp',x:480,y:120,patrolL:280,patrolR:640}
+    ],
+    transitions: [
+      {portalX:40,portalY:15,target:'0,0',spawnX:5*C.TILE,spawnY:16*C.TILE}
+    ]
+  };
+
+  // ROOM 0,-1 — Sky Tunnel (30x44) — vertical chimney rising above the hive
+  const rBw=30,rBh=44;
+  World.rooms['0,-1'] = {
+    name: 'Sky Tunnel', rw:rBw, rh:rBh,
+    tiles: shapeRoom(rBw,rBh,(x,y)=>{
+      const cx=rBw/2,cy=rBh/2;
+      // Slimmer oval — narrow vertical tube
+      return Math.pow((x-cx)/(rBw*0.40),2)+Math.pow((y-cy)/(rBh*0.48),2)<1;
+    },(x,y) => {
+      // Narrow ledges along the climb
+      if(y===8&&x>=10&&x<=12) return 4;
+      if(y===8&&x>=18&&x<=20) return 4;
+      if(y===16&&x>=8&&x<=10) return 4;
+      if(y===16&&x>=20&&x<=22) return 4;
+      if(y===24&&x>=12&&x<=14) return 4;
+      if(y===24&&x>=18&&x<=20) return 4;
+      if(y===32&&x>=10&&x<=12) return 4;
+      if(y===32&&x>=18&&x<=20) return 4;
+      // Jelly drops on ledges
+      if(y===7&&(x===11||x===19)) return 9;
+      if(y===15&&(x===9||x===21)) return 9;
+      if(y===23&&(x===13||x===19)) return 9;
+      if(y===31&&(x===11||x===19)) return 9;
+      // Pillars
+      if((x===14||x===16)&&(y===12||y===20||y===28)) return 7;
+      // Portal — south (down to 0,0)
+      if(x===15&&y===40) return 10;    // → 0,0
+      return 0;
+    }),
+    enemies: [
+      {type:'wasp',x:160,y:130,patrolL:80,patrolR:320},
+      {type:'wasp',x:300,y:280,patrolL:120,patrolR:380},
+      {type:'moth',x:240,y:100,patrolL:60,patrolR:380},
+      {type:'moth',x:200,y:480,patrolL:80,patrolR:380},
+      {type:'hornet',x:240,y:380,patrolL:60,patrolR:400}
+    ],
+    transitions: [
+      {portalX:15,portalY:40,target:'0,0',spawnX:25*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ROOM 1,-1 — Royal Gardens (50x34) — pollen-rich flowering chamber
+  const rCw=50,rCh=34;
+  World.rooms['1,-1'] = {
+    name: 'Royal Gardens', rw:rCw, rh:rCh,
+    tiles: shapeRoom(rCw,rCh,(x,y)=>{
+      const cx=rCw/2,cy=rCh/2;
+      return Math.pow((x-cx)/(rCw*0.47),2)+Math.pow((y-cy)/(rCh*0.46),2)<1;
+    },(x,y) => {
+      // Lots of jelly — this is a treasure room
+      if(y===8&&(x===10||x===20||x===30||x===40)) return 9;
+      if(y===14&&(x===14||x===24||x===34)) return 9;
+      if(y===20&&(x===10||x===20||x===30||x===40)) return 9;
+      if(y===26&&(x===14||x===24||x===34)) return 9;
+      // Flower-comb beds
+      if(y>=10&&y<=12&&x>=14&&x<=18) return 4;
+      if(y>=10&&y<=12&&x>=32&&x<=36) return 4;
+      if(y>=22&&y<=24&&x>=18&&x<=22) return 4;
+      if(y>=22&&y<=24&&x>=28&&x<=32) return 4;
+      // Decorative pillars
+      if((x===24||x===26)&&(y===6||y===28)) return 7;
+      // Honey drips
+      if(y===30&&(x===20||x===30)) return 6;
+      // Portal — south (back to 1,0)
+      if(x===25&&y===30) return 10;    // → 1,0
+      return 0;
+    }),
+    enemies: [
+      // Lots of enemies because of the loot
+      {type:'wasp',x:200,y:120,patrolL:80,patrolR:540},
+      {type:'wasp',x:560,y:200,patrolL:340,patrolR:700},
+      {type:'hornet',x:380,y:160,patrolL:160,patrolR:660},
+      {type:'mite',x:140,y:380,patrolL:80,patrolR:380},
+      {type:'mite',x:600,y:380,patrolL:400,patrolR:720},
+      {type:'moth',x:300,y:80,patrolL:120,patrolR:600}
+    ],
+    transitions: [
+      {portalX:25,portalY:30,target:'1,0',spawnX:28*C.TILE,spawnY:25*C.TILE}
+    ]
+  };
+
+  // ROOM 4,0 — Outer Tunnel (38x28) — corridor leading deeper out
+  const rDw=38,rDh=28;
+  World.rooms['4,0'] = {
+    name: 'Outer Tunnel', rw:rDw, rh:rDh,
+    tiles: shapeRoom(rDw,rDh,(x,y)=>{
+      const cx=rDw/2,cy=rDh/2;
+      return Math.pow((x-cx)/(rDw*0.48),2)+Math.pow((y-cy)/(rDh*0.46),2)<1;
+    },(x,y) => {
+      // Sparse comb along the tunnel
+      if(y>=10&&y<=12&&x>=10&&x<=13) return 4;
+      if(y>=14&&y<=16&&x>=24&&x<=27) return 4;
+      // Some jelly
+      if(y===8&&(x===18||x===28)) return 9;
+      if(y===20&&(x===12||x===22)) return 9;
+      // Pillars
+      if((x===17||x===20)&&(y===12||y===13)) return 7;
+      // Honey drips
+      if(y===24&&(x===16||x===22)) return 3;
+      // Portals — west, east, south
+      if(x===3&&y===14) return 10;     // → 3,0
+      if(x===34&&y===14) return 10;    // → 5,0
+      if(x===19&&y===24) return 10;    // → 4,1
+      return 0;
+    }),
+    enemies: [
+      {type:'beetle',x:200,y:160,patrolL:80,patrolR:380},
+      {type:'wasp',x:380,y:120,patrolL:200,patrolR:560},
+      {type:'mite',x:300,y:340,patrolL:120,patrolR:480},
+      {type:'hornet',x:240,y:160,patrolL:80,patrolR:540}
+    ],
+    transitions: [
+      {portalX:3,portalY:14,target:'3,0',spawnX:59*C.TILE,spawnY:18*C.TILE},
+      {portalX:34,portalY:14,target:'5,0',spawnX:5*C.TILE,spawnY:21*C.TILE},
+      {portalX:19,portalY:24,target:'4,1',spawnX:22*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ROOM 5,0 — Wasp Nest (60x42) — a heavily defended boss-style chamber
+  const rEw=60,rEh=42;
+  World.rooms['5,0'] = {
+    name: 'Wasp Nest', rw:rEw, rh:rEh,
+    tiles: shapeRoom(rEw,rEh,(x,y)=>{
+      const cx=rEw/2,cy=rEh/2;
+      return Math.pow((x-cx)/(rEw*0.48),2)+Math.pow((y-cy)/(rEh*0.47),2)<1;
+    },(x,y) => {
+      // Wasp paper-comb formations
+      if(y>=8&&y<=11&&x>=14&&x<=18) return 4;
+      if(y>=8&&y<=11&&x>=42&&x<=46) return 4;
+      if(y>=20&&y<=24&&x>=26&&x<=34) return 4;
+      if(y>=32&&y<=35&&x>=14&&x<=18) return 4;
+      if(y>=32&&y<=35&&x>=42&&x<=46) return 4;
+      // Dangerous jelly stash
+      if(y===6&&(x===20||x===30||x===40)) return 9;
+      if(y===28&&(x===10||x===50)) return 9;
+      if(y===38&&(x===26||x===34)) return 9;
+      // Big central pillars
+      if((x===22||x===38)&&(y===16||y===17||y===26||y===27)) return 7;
+      // Honey drips
+      if(y===39&&x>=28&&x<=32) return 3;
+      // Portal — west only
+      if(x===3&&y===21) return 10;     // → 4,0
+      return 0;
+    }),
+    enemies: [
+      // BOSS-ish — heavy wasp/hornet presence
+      {type:'hornet',x:300,y:160,patrolL:120,patrolR:780},
+      {type:'hornet',x:700,y:280,patrolL:380,patrolR:880},
+      {type:'hornet',x:480,y:480,patrolL:200,patrolR:780},
+      {type:'wasp',x:200,y:120,patrolL:80,patrolR:560},
+      {type:'wasp',x:780,y:160,patrolL:540,patrolR:920},
+      {type:'wasp',x:380,y:240,patrolL:200,patrolR:660},
+      {type:'wasp',x:560,y:380,patrolL:340,patrolR:840},
+      {type:'mite',x:200,y:540,patrolL:80,patrolR:480},
+      {type:'mite',x:740,y:540,patrolL:480,patrolR:880},
+      {type:'beetle',x:460,y:580,patrolL:240,patrolR:680}
+    ],
+    transitions: [
+      {portalX:3,portalY:21,target:'4,0',spawnX:33*C.TILE,spawnY:14*C.TILE}
+    ]
+  };
+
+  // ROOM 1,1 — Pollen Vaults (48x32) — storage of pollen wealth
+  const rFw=48,rFh=32;
+  World.rooms['1,1'] = {
+    name: 'Pollen Vaults', rw:rFw, rh:rFh,
+    tiles: shapeRoom(rFw,rFh,(x,y)=>{
+      const cx=rFw/2,cy=rFh/2;
+      return Math.pow((x-cx)/(rFw*0.47),2)+Math.pow((y-cy)/(rFh*0.46),2)<1;
+    },(x,y) => {
+      // Vault-stacked combs
+      if(y>=8&&y<=10&&x>=8&&x<=12) return 4;
+      if(y>=8&&y<=10&&x>=18&&x<=22) return 4;
+      if(y>=8&&y<=10&&x>=28&&x<=32) return 4;
+      if(y>=8&&y<=10&&x>=38&&x<=42) return 4;
+      if(y>=18&&y<=20&&x>=12&&x<=16) return 4;
+      if(y>=18&&y<=20&&x>=24&&x<=28) return 4;
+      if(y>=18&&y<=20&&x>=34&&x<=38) return 4;
+      // Honey drops
+      if(y===14&&(x===10||x===20||x===30||x===40)) return 9;
+      if(y===24&&(x===14||x===26||x===36)) return 9;
+      // Pillars
+      if((x===14||x===24||x===34)&&(y===14||y===15)) return 7;
+      // Honey drips
+      if(y===26&&(x===10||x===38)) return 6;
+      // Portal — north
+      if(x===24&&y===3) return 10;     // → 1,0
+      return 0;
+    }),
+    enemies: [
+      {type:'wasp',x:200,y:140,patrolL:80,patrolR:540},
+      {type:'beetle',x:380,y:380,patrolL:200,patrolR:600},
+      {type:'mite',x:120,y:340,patrolL:80,patrolR:340},
+      {type:'mite',x:540,y:340,patrolL:380,patrolR:680},
+      {type:'moth',x:300,y:160,patrolL:120,patrolR:560},
+      {type:'beetle',x:480,y:200,patrolL:280,patrolR:620}
+    ],
+    transitions: [
+      {portalX:24,portalY:3,target:'1,0',spawnX:28*C.TILE,spawnY:25*C.TILE}
+    ]
+  };
+
+  // ROOM 2,1 — Larva Pits (36x46) — a deep vertical pit
+  const rGw=36,rGh=46;
+  World.rooms['2,1'] = {
+    name: 'Larva Pits', rw:rGw, rh:rGh,
+    tiles: shapeRoom(rGw,rGh,(x,y)=>{
+      const cx=rGw/2,cy=rGh/2;
+      return Math.pow((x-cx)/(rGw*0.42),2)+Math.pow((y-cy)/(rGh*0.48),2)<1;
+    },(x,y) => {
+      // Pit ledges going down
+      if(y===10&&x>=10&&x<=14) return 4;
+      if(y===10&&x>=22&&x<=26) return 4;
+      if(y===20&&x>=12&&x<=16) return 4;
+      if(y===20&&x>=20&&x<=24) return 4;
+      if(y===30&&x>=8&&x<=12) return 4;
+      if(y===30&&x>=24&&x<=28) return 4;
+      if(y===38&&x>=14&&x<=22) return 4;
+      // Royal jelly nests at the bottom
+      if(y===40&&(x===10||x===26)) return 9;
+      if(y===14&&(x===12||x===24)) return 9;
+      if(y===24&&(x===14||x===22)) return 9;
+      if(y===34&&(x===10||x===26)) return 9;
+      // Pillars
+      if((x===15||x===21)&&(y===24||y===34)) return 7;
+      // Honey drips
+      if(y===42&&x>=14&&x<=22) return 3;
+      // Portal — north
+      if(x===18&&y===3) return 10;     // → 2,0
+      return 0;
+    }),
+    enemies: [
+      {type:'mite',x:140,y:200,patrolL:80,patrolR:280},
+      {type:'mite',x:380,y:380,patrolL:240,patrolR:480},
+      {type:'beetle',x:240,y:580,patrolL:120,patrolR:380},
+      {type:'wasp',x:280,y:120,patrolL:80,patrolR:440},
+      {type:'hornet',x:240,y:340,patrolL:80,patrolR:440},
+      {type:'mite',x:200,y:680,patrolL:120,patrolR:380}
+    ],
+    transitions: [
+      {portalX:18,portalY:3,target:'2,0',spawnX:23*C.TILE,spawnY:36*C.TILE}
+    ]
+  };
+
+  // ROOM 3,1 — Crystal Combs (50x36) — an ice-blue crystalline chamber
+  const rHw=50,rHh=36;
+  World.rooms['3,1'] = {
+    name: 'Crystal Combs', rw:rHw, rh:rHh,
+    tiles: shapeRoom(rHw,rHh,(x,y)=>{
+      const cx=rHw/2,cy=rHh/2;
+      return Math.pow((x-cx)/(rHw*0.47),2)+Math.pow((y-cy)/(rHh*0.46),2)<1;
+    },(x,y) => {
+      // Crystal-comb formations (geometric)
+      if(y===8&&(x===14||x===24||x===34)) return 4;
+      if(y===10&&(x===13||x===15||x===23||x===25||x===33||x===35)) return 4;
+      if(y===18&&(x===10||x===20||x===30||x===40)) return 4;
+      if(y===26&&(x===14||x===24||x===34)) return 4;
+      if(y===28&&(x===13||x===15||x===23||x===25||x===33||x===35)) return 4;
+      // Frozen jelly
+      if(y===14&&(x===12||x===38)) return 9;
+      if(y===22&&(x===15||x===35)) return 9;
+      if(y===6&&x===24) return 9;
+      if(y===30&&x===24) return 9;
+      // Crystal pillars
+      if((x===20||x===30)&&(y===14||y===15||y===22||y===23)) return 7;
+      // Drips
+      if(y===32&&(x===14||x===36)) return 3;
+      // Portals — north, east
+      if(x===25&&y===3) return 10;     // → 3,0
+      if(x===46&&y===18) return 10;    // → 4,1
+      return 0;
+    }),
+    enemies: [
+      {type:'hornet',x:240,y:160,patrolL:80,patrolR:580},
+      {type:'mite',x:160,y:380,patrolL:80,patrolR:380},
+      {type:'mite',x:560,y:380,patrolL:380,patrolR:720},
+      {type:'wasp',x:380,y:120,patrolL:200,patrolR:680},
+      {type:'beetle',x:300,y:480,patrolL:160,patrolR:580},
+      {type:'moth',x:480,y:140,patrolL:200,patrolR:700}
+    ],
+    transitions: [
+      {portalX:25,portalY:3,target:'3,0',spawnX:32*C.TILE,spawnY:32*C.TILE},
+      {portalX:46,portalY:18,target:'4,1',spawnX:5*C.TILE,spawnY:20*C.TILE}
+    ]
+  };
+
+  // ROOM 4,1 — Forgotten Brood (44x40) — abandoned brood, eerie quiet
+  const rIw=44,rIh=40;
+  World.rooms['4,1'] = {
+    name: 'Forgotten Brood', rw:rIw, rh:rIh,
+    tiles: shapeRoom(rIw,rIh,(x,y)=>{
+      const cx=rIw/2,cy=rIh/2;
+      return Math.pow((x-cx)/(rIw*0.46),2)+Math.pow((y-cy)/(rIh*0.47),2)<1;
+    },(x,y) => {
+      // Empty old brood combs
+      if(y>=10&&y<=12&&x>=8&&x<=12) return 4;
+      if(y>=10&&y<=12&&x>=30&&x<=34) return 4;
+      if(y>=20&&y<=22&&x>=14&&x<=18) return 4;
+      if(y>=20&&y<=22&&x>=24&&x<=28) return 4;
+      if(y>=30&&y<=32&&x>=10&&x<=14) return 4;
+      if(y>=30&&y<=32&&x>=28&&x<=32) return 4;
+      // Hatched jelly residue
+      if(y===8&&(x===20||x===24)) return 9;
+      if(y===16&&(x===12||x===32)) return 9;
+      if(y===26&&(x===8||x===34)) return 9;
+      if(y===34&&(x===20||x===24)) return 9;
+      // Fallen pillars
+      if((x===15||x===27)&&(y===14||y===15)) return 7;
+      if((x===20||x===22)&&(y===26||y===27)) return 7;
+      // Honey drips
+      if(y===36&&(x===14||x===28)) return 3;
+      // Portals — north, west
+      if(x===22&&y===3) return 10;     // → 4,0
+      if(x===3&&y===20) return 10;     // → 3,1
+      return 0;
+    }),
+    enemies: [
+      {type:'mite',x:160,y:380,patrolL:80,patrolR:340},
+      {type:'mite',x:540,y:380,patrolL:380,patrolR:680},
+      {type:'beetle',x:300,y:480,patrolL:160,patrolR:520},
+      {type:'wasp',x:240,y:120,patrolL:80,patrolR:540},
+      {type:'hornet',x:380,y:240,patrolL:200,patrolR:600},
+      {type:'moth',x:160,y:200,patrolL:80,patrolR:480},
+      {type:'beetle',x:540,y:140,patrolL:340,patrolR:680}
+    ],
+    transitions: [
+      {portalX:22,portalY:3,target:'4,0',spawnX:19*C.TILE,spawnY:22*C.TILE},
+      {portalX:3,portalY:20,target:'3,1',spawnX:45*C.TILE,spawnY:18*C.TILE}
+    ]
+  };
+
+  // ROOM 0,2 — Underdeep (56x44) — deepest chamber, violet glow
+  const rJw=56,rJh=44;
+  World.rooms['0,2'] = {
+    name: 'Underdeep', rw:rJw, rh:rJh,
+    tiles: shapeRoom(rJw,rJh,(x,y)=>{
+      const cx=rJw/2,cy=rJh/2;
+      const wobble=Math.cos(y*0.35)*3;
+      return Math.pow((x-cx+wobble)/(rJw*0.46),2)+Math.pow((y-cy)/(rJh*0.47),2)<1;
+    },(x,y) => {
+      // Strange deep formations
+      if(y>=10&&y<=12&&x>=12&&x<=16) return 4;
+      if(y>=10&&y<=12&&x>=40&&x<=44) return 4;
+      if(y>=20&&y<=22&&x>=8&&x<=12) return 4;
+      if(y>=20&&y<=22&&x>=24&&x<=30) return 4;
+      if(y>=20&&y<=22&&x>=44&&x<=48) return 4;
+      if(y>=30&&y<=33&&x>=18&&x<=22) return 4;
+      if(y>=30&&y<=33&&x>=34&&x<=38) return 4;
+      // Rare jelly — the deepest secrets
+      if(y===8&&(x===20||x===36)) return 9;
+      if(y===16&&(x===12||x===28||x===44)) return 9;
+      if(y===28&&(x===10||x===46)) return 9;
+      if(y===36&&(x===20||x===28||x===36)) return 9;
+      if(y===6&&x===28) return 9;
+      // Ancient pillars
+      if((x===18||x===38)&&(y===16||y===17||y===26||y===27)) return 7;
+      // Drips
+      if(y===38&&(x===14||x===42)) return 3;
+      // Portal — north only (descent point of no return)
+      if(x===28&&y===3) return 10;     // → 0,1
+      return 0;
+    }),
+    enemies: [
+      {type:'hornet',x:240,y:200,patrolL:80,patrolR:680},
+      {type:'hornet',x:680,y:380,patrolL:480,patrolR:840},
+      {type:'mite',x:160,y:580,patrolL:80,patrolR:440},
+      {type:'mite',x:740,y:580,patrolL:480,patrolR:840},
+      {type:'wasp',x:380,y:120,patrolL:120,patrolR:780},
+      {type:'wasp',x:560,y:240,patrolL:340,patrolR:780},
+      {type:'beetle',x:300,y:580,patrolL:160,patrolR:560},
+      {type:'beetle',x:600,y:580,patrolL:380,patrolR:760},
+      {type:'moth',x:240,y:380,patrolL:120,patrolR:680},
+      {type:'mite',x:440,y:480,patrolL:240,patrolR:680}
+    ],
+    transitions: [
+      {portalX:28,portalY:3,target:'0,1',spawnX:26*C.TILE,spawnY:35*C.TILE}
+    ]
+  };
+}
+
+// ======================== MAIN GAME ========================
+const Game = {
+  queen: {
+    x: 10*C.TILE, y: 16*C.TILE, w: 14, h: 14,
+    vx: 0, vy: 0, facing: 1, grounded: false,
+    hp: 5, maxHp: 5, invincible: 0,
+    attacking: false, attackTimer: 0, attackCooldown: 0, desperate: false,
+    frame: 0, visited: new Set(['0,0']),
+    getBounds() { return {x:this.x+1,y:this.y,w:this.w-2,h:this.h} },
+    getAttackBounds() {
+      return {x:this.facing>0?this.x+this.w:this.x-14,y:this.y+1,w:14,h:12};
+    }
+  },
+  world: World,
+  particles: new Particles(),
+  drones: [],
+  enemies: [], projectiles: [], corpses: [], pickups: [],
+  honey: 50, maxHoney: 100, royalJelly: 0,
+  level: 1, xp: 0, xpNext: 25,
+  screenShake: 0, gameFrame: 0, paused: false,
+  camX: 0, camY: 0,
+  running: false,
+  popupText: '', popupTimer: 0,
+
+  init() {
+    buildRooms();
+    // Start with 24 drones (doubled — Queen begins better-defended)
+    for(let i=0;i<24;i++) this.drones.push(new Drone(this.queen));
+    this.world.loadRoom('0,0');
+    document.getElementById('hud').style.display='flex';
+    document.getElementById('waveBar').style.display='block';
+    document.getElementById('minimap').style.display='block';
+    if('ontouchstart' in window) document.getElementById('touchControls').style.display='block';
+    this.running = true;
+  },
+
+  showPopup(txt) { this.popupText=txt; this.popupTimer=90 },
+
+  addXP(amount) {
+    this.xp+=amount;
+    while(this.xp>=this.xpNext) {
+      this.xp-=this.xpNext;this.level++;
+      this.xpNext=Math.floor(25*Math.pow(1.35,this.level-1));
+      this.queen.maxHp++;this.queen.hp=Math.min(this.queen.hp+1,this.queen.maxHp);
+      this.maxHoney+=15;
+      this.showPopup('LEVEL '+this.level+'!');
+      this.particles.emit(this.queen.x+7,this.queen.y+7,20,'#ffee44',{speed:4,up:3,life:30,sz:2});
+      this.screenShake=5; Bridge.vibrate(40);
+    }
+  },
+
+  update() {
+    if(this.paused||!this.running) return;
+    this.gameFrame++;
+    const q = this.queen;
+
+    // Breed menu intercepts input
+    if(BreedMenu.active) {
+      BreedMenu.handleInput();
+      Input.flush();
+      // Still update particles and animations
+      this.particles.update();
+      this.corpses.forEach(c=>c.update());
+      if(this.popupTimer>0)this.popupTimer--;
+      return;
+    }
+
+    // Transition?
+    if(this.world.updateTransition()) return;
+
+    // === CAMERA: center on queen ===
+    const room = this.world.rooms[this.world.curKey];
+    const roomPxW = (room?room.rw||C.ROOM_W:C.ROOM_W)*C.TILE;
+    const roomPxH = (room?room.rh||C.ROOM_H:C.ROOM_H)*C.TILE;
+    this.camX = Math.max(0, Math.min(q.x+q.w/2-C.VIEW_W/2, roomPxW-C.VIEW_W));
+    this.camY = Math.max(0, Math.min(q.y+q.h/2-C.VIEW_H/2, roomPxH-C.VIEW_H));
+
+    // === QUEEN MOVEMENT (top-down 8-dir) ===
+    let mx=0, my=0;
+    if(Input.left()){mx=-1;q.facing=-1}
+    if(Input.right()){mx=1;q.facing=1}
+    if(Input.up()) my=-1;
+    if(Input.down()) my=1;
+    // Normalize diagonal
+    if(mx&&my){mx*=0.707;my*=0.707}
+    q.vx+=mx*0.8; q.vy+=my*0.8;
+    q.vx*=C.FRICTION; q.vy*=C.FRICTION;
+    if(Math.abs(q.vx)>C.MOVE_SPEED)q.vx=Math.sign(q.vx)*C.MOVE_SPEED;
+    if(Math.abs(q.vy)>C.MOVE_SPEED)q.vy=Math.sign(q.vy)*C.MOVE_SPEED;
+    if(Math.abs(q.vx)<0.1)q.vx=0;
+    if(Math.abs(q.vy)<0.1)q.vy=0;
+
+    Phys.moveX(q); Phys.moveY(q);
+
+    // Resource cells: harvest only (press attack to collect)
+    const qtx=((q.x+q.w/2)/C.TILE)|0, qty=((q.y+q.h/2)/C.TILE)|0;
+    const qTile=Phys.getTile(qtx,qty);
+    // Harvest resources: press attack on a resource tile to collect it
+    if(Input.attack() && (qTile===4||qTile===9)) {
+      const room=this.world.rooms[this.world.curKey];
+      if(room) {
+        room.tiles[qty][qtx]=0;
+        const px=qtx*C.TILE+8,py=qty*C.TILE+8;
+        if(qTile===4) {
+          this.honey=Math.min(this.honey+15,this.maxHoney);
+          if(q.hp<q.maxHp){q.hp++;q.hp=Math.min(q.hp,q.maxHp)}
+          this.particles.emit(px,py,12,C.COLORS.honey,{speed:3,up:2,life:20,sz:2});
+          this.showPopup('HARVESTED HONEYCOMB +15');
+        } else {
+          this.royalJelly+=3;
+          this.particles.emit(px,py,12,'#bb66ff',{speed:3,up:2,life:25,sz:2});
+          this.particles.emit(px,py,6,'#dd99ff',{speed:2,up:1,life:15,sz:1});
+          this.showPopup('HARVESTED ROYAL JELLY +3');
+        }
+        Bridge.vibrate(15);
+      }
+    }
+
+    // Hazards
+    if(Phys.checkHazards(q)&&q.invincible<=0) {
+      const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));q.hp-=hzDmg;q.invincible=C.INVINCIBLE_TIME;const hkx=(Math.random()-0.5)*4,hky=(Math.random()-0.5)*4;q.vx=hkx;q.vy=hky;
+      this.screenShake=10;Bridge.vibrate(80);
+      this.particles.emit(q.x+7,q.y+q.h,10,'#ff4444',{speed:3,life:20,sz:2});
+    }
+
+    // Room transitions
+    this.world.checkTransitions(q);
+
+    // === STINGER ATTACK ===
+    const aliveDrones = this.drones.filter(d=>d.alive).length;
+    const aliveCorpses = this.corpses.filter(c=>c.alive&&!c.breeding).length;
+    q.desperate = aliveDrones === 0 && aliveCorpses === 0;
+    if(q.attackCooldown>0)q.attackCooldown--;
+    if(Input.attack()&&q.attackCooldown<=0) {
+      q.attacking=true;
+      if(q.desperate) {
+        q.attackTimer=18;q.attackCooldown=14;
+        const fx=q.facing>0?q.x+q.w+4:q.x-6;
+        this.particles.emit(fx,q.y+8,8,'#f44',{speed:3,up:0.5,life:12,sz:2});
+        this.particles.emit(fx,q.y+10,4,'#fa0',{speed:2,life:8,sz:1});
+        Bridge.vibrate(20);
+      } else {
+        q.attackTimer=12;q.attackCooldown=22;
+        this.particles.emit(q.facing>0?q.x+q.w+2:q.x-4,q.y+10,4,'#0cf',{speed:2,life:8,sz:1});
+        Bridge.vibrate(10);
+      }
+    }
+    if(q.attackTimer>0)q.attackTimer--;else q.attacking=false;
+
+    // === DRONE UPDATES ===
+    this.drones.forEach(d => d.update(this.enemies, this.corpses));
+    this.drones = this.drones.filter(d=>d.alive);
+
+    // (Auto-burrow removed — player controls drone investment via breed menu)
+
+    // Breeding burst
+    for(const c of this.corpses) {
+      if(c.breeding&&c.breedTimer>240&&c.alive) {
+        const n=c.dronesInside;
+        for(let i=0;i<Math.min(n,C.DRONE_CAP-this.drones.length);i++){
+          const nd=new Drone(q);nd.x=c.x+8+(Math.random()-0.5)*12;nd.y=c.y+8+(Math.random()-0.5)*8;
+          this.drones.push(nd);
+        }
+        this.particles.emit(c.x+8,c.y+8,15,C.COLORS.honey,{speed:4,up:3,life:25,sz:2});
+        this.particles.emit(c.x+8,c.y+8,8,C.COLORS.queenLight,{speed:2,up:1,life:15,sz:1});
+        Bridge.vibrate(20); c.alive=false;
+      }
+    }
+
+    // === ENEMY INTERACTIONS ===
+    this.enemies.forEach(e => {
+      e.update(); if(!e.alive) return;
+
+      // Drone contact → drone dies + stings
+      this.drones.forEach(d => {
+        if(!d.alive||d.state!=='attack') return;
+        if(Phys.overlap(d.getBounds(),e.getBounds())) {
+          const droneDmg = Math.max(1, Math.round(DroneStats.droneAtk));
+          d.takeDamage(1);
+          if(e.hit(droneDmg)){
+            e.aggro=true;
+            this.particles.emit(d.x,d.y,5,'#0cf',{speed:3,life:12,sz:2});
+            Bridge.vibrate(10);
+            if(!e.alive) this._killEnemy(e);
+          }
+        }
+      });
+
+      // Stinger melee (boosted in desperate mode)
+      if(q.attacking&&q.attackTimer>6) {
+        const atkBounds = q.desperate ? {x:q.facing>0?q.x+q.w-2:q.x-20,y:q.y-2,w:22,h:18} : q.getAttackBounds();
+        if(Phys.overlap(atkBounds,e.getBounds())) {
+          const stingerDmg = q.desperate ? Math.max(4, Math.round(4*DroneStats.queenAtk)) : Math.max(2, Math.round(2*DroneStats.queenAtk));
+          if(e.hit(stingerDmg)){
+            this.screenShake = q.desperate ? 6 : 4;
+            Bridge.vibrate(q.desperate ? 40 : 25);
+            const col = q.desperate ? '#f44' : '#0ef';
+            this.particles.emit(e.x+8,e.y+8, q.desperate?12:8, col,{speed:3,life:15,sz:2});
+            if(q.desperate) this.particles.emit(e.x+8,e.y+8,6,'#fa0',{speed:2,up:1,life:10,sz:1});
+            if(!e.alive)this._killEnemy(e);
+          }
+        }
+      }
+
+      // Contact damage
+      if(q.invincible<=0&&Phys.overlap(q.getBounds(),e.getBounds())) {
+        const kx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
+        const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));q.hp-=qDmg;q.invincible=C.INVINCIBLE_TIME;const ky=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;q.vx=kx;q.vy=ky;
+        this.screenShake=8;Bridge.vibrate(80);
+        this.particles.emit(q.x+7,q.y+7,8,'#ff4444',{speed:3,life:15,sz:2});
+      }
+    });
+
+    // Update entities
+    this.corpses.forEach(c=>c.update());this.corpses=this.corpses.filter(c=>c.alive);
+    this.pickups.forEach(p=>p.update());this.pickups=this.pickups.filter(p=>p.alive);
+
+    // Corpse seeding (press Space on corpse — opens breed menu)
+    if(!BreedMenu.active) {
+      this.corpses.forEach(c => {
+        if(!c.alive||!c.interactable||c.draining||c.breeding) return;
+        if(Input.interact()) {
+          const cdist = Math.hypot((q.x+7)-(c.x+8), (q.y+7)-(c.y+8));
+          if(cdist < 30) {
+            const orbitCount = this.drones.filter(d=>d.alive&&d.state==='orbit').length;
+            if(orbitCount > 0) {
+              BreedMenu.open(c, orbitCount, false);
+              Bridge.vibrate(10);
+            } else if(q.hp > 1) {
+              BreedMenu.open(c, q.hp - 1, true);
+              Bridge.vibrate(15);
+            }
+          }
+        }
+      });
+    }
+
+    // Consume drone to heal (Space, only if no corpse was seeded)
+    if(Input.interact()&&this.drones.length>0&&!BreedMenu.active) {
+      const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit');
+      if(idx>=0) {
+        const d=this.drones[idx];
+        this.particles.emit(d.x,d.y,4,'#0af',{speed:2,up:1,life:12,sz:2});
+        this.particles.emit(q.x+7,q.y+7,6,'#0cf',{speed:1,up:2,life:15,sz:2});
+        d.alive=false;this.drones.splice(idx,1);
+        if(q.hp<q.maxHp){q.hp++;this.particles.emit(q.x+7,q.y+7,4,'#0f8',{speed:2,up:2,life:15,sz:2})}
+        else{q.maxHp++;q.hp++;this.particles.emit(q.x+7,q.y+7,8,'#0ff',{speed:3,up:3,life:20,sz:2})}
+        Bridge.vibrate(15);
+      }
+    }
+
+    // Auto-heal at 30+ drones
+    const alive=this.drones.filter(d=>d.alive).length;
+    if(alive>=30&&this.gameFrame%120===0&&q.hp<q.maxHp) {
+      q.hp++;this.particles.emit(q.x+7,q.y+7,3,'#0cf',{speed:1,up:2,life:10,sz:1});
+    }
+
+    // Royal jelly → drone regeneration (V key, one drone per drop)
+    if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly>0&&this.drones.length<C.DRONE_CAP) {
+      this.royalJelly--;
+      const nd=new Drone(q);
+      // Spawn near the queen with a small offset so it appears as a fresh hatch
+      nd.x=q.x+7+(Math.random()-0.5)*8; nd.y=q.y+7+(Math.random()-0.5)*8;
+      this.drones.push(nd);
+      this.particles.emit(q.x+7,q.y+7,12,'#bb66ff',{speed:3,up:2,life:22,sz:2});
+      this.particles.emit(nd.x,nd.y,6,'#eebb33',{speed:2,up:1,life:18,sz:2});
+      this.showPopup('+1 DRONE  '+(this.royalJelly>0?'\ud83d\udc8e'+this.royalJelly+' LEFT':'(NO JELLY LEFT)'));
+      Bridge.vibrate(12);
+    } else if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly<=0) {
+      this.showPopup('NO ROYAL JELLY');
+    } else if(Input.regenDrone()&&!BreedMenu.active&&this.drones.length>=C.DRONE_CAP) {
+      this.showPopup('SWARM AT CAPACITY');
+    }
+
+    // Cap drones
+    while(this.drones.length>C.DRONE_CAP) {
+      const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit');
+      if(idx>=0){this.drones[idx].alive=false;this.drones.splice(idx,1)}else break;
+    }
+
+    // (Wave system removed — static enemies per room)
+
+    // Invincibility
+    if(q.invincible>0)q.invincible--;
+
+    // Animation
+    q.frame++;
+
+    // Particles
+    if(this.gameFrame%6===0)this.particles.emit(q.x+5+Math.random()*4,q.y+q.h,1,'#0af',{speed:0.5,up:-0.5,life:8,sz:1});
+    this.particles.update();
+
+    // HUD
+    this._updateHUD();
+
+    // Death
+    if(q.hp<=0) {
+      this.particles.emit(q.x+7,q.y+7,30,'#ff4444',{speed:5,life:40,sz:3});
+      Bridge.vibrate(200);
+      q.hp=q.maxHp;q.x=15*C.TILE;q.y=10*C.TILE;q.vx=0;q.vy=0;
+      q.attacking=false;q.invincible=60;
+      // Lose some drones
+      const loss=Math.min(5,this.drones.length);
+      for(let i=0;i<loss;i++){if(this.drones.length>0)this.drones.pop()}
+      this.corpses=[];this.pickups=[];
+      this.world.loadRoom('0,0');this.screenShake=15;
+    }
+
+    if(this.screenShake>0)this.screenShake--;
+    if(this.popupTimer>0)this.popupTimer--;
+    Input.flush();
+  },
+
+  _killEnemy(e) {
+    this.corpses.push(new Corpse(e.x,e.y,e.type));
+    this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
+    // Loot
+    const loot = e.loot||['honey'];
+    loot.forEach((item,i) => {
+      if(Math.random()<0.6) this.pickups.push(new Pickup(e.x+4+i*6,e.y,item));
+    });
+    if(Math.random()<0.1)this.pickups.push(new Pickup(e.x+8,e.y,'heart'));
+    // XP
+    this.addXP(e.xpValue);
+
+  },
+
+  _updateHUD() {
+    const q=this.queen;
+    let hearts='';
+    for(let i=0;i<q.maxHp;i++)hearts+=i<q.hp?'\u2665':'\u2661';
+    hearts+=`  Lv${this.level}  \ud83d\udc1d${this.drones.filter(d=>d.alive).length}`;
+    hearts+=`  \ud83c\udf6f${this.honey|0}`;
+    if(this.royalJelly>0)hearts+=`  \ud83d\udc8e${this.royalJelly}`;
+    document.getElementById('healthDisplay').textContent=hearts;
+
+    // Drone stats bar
+    const ds = DroneStats;
+    let statText = 'D:' + Math.round(ds.droneAtk*100) + '/' + Math.round(ds.droneDef*100) + '% Q:' + Math.round(ds.queenAtk*100) + '/' + Math.round(ds.queenDef*100) + '% \u2726' + Math.round(ds.count*100) + '%';
+    document.getElementById('waveBar').style.display='block';
+
+    // Enemy count bar
+    const aliveEn = Game.enemies.filter(e=>e.alive).length;
+    let waveText = aliveEn > 0 ? aliveEn + ' INVADERS REMAIN' : 'ROOM CLEAR';
+    document.getElementById('waveBar').textContent=(statText?'DRONES: '+statText+'  ':'') + waveText;
+
+    // Popup
+    if(this.popupTimer>0){
+      const el=document.getElementById('lootPopup');
+      el.style.display='block';el.textContent=this.popupText;
+      el.style.opacity=this.popupTimer>15?'1':(this.popupTimer/15);
+    } else document.getElementById('lootPopup').style.display='none';
+  },
+
+  draw() {
+    const c=ctx;
+    c.fillStyle=C.COLORS.bg;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
+    c.save();
+    if(this.screenShake>0)c.translate((Math.random()-0.5)*this.screenShake,(Math.random()-0.5)*this.screenShake);
+
+    // Camera transform
+    c.save();
+    c.translate(-this.camX, -this.camY);
+
+    // Themed honeycomb background
+    Spr.drawBg(c, this.world.curKey, this.gameFrame, this.camX, this.camY);
+
+    // Tiles (only visible ones)
+    const room=this.world.rooms[this.world.curKey];
+    const rk=this.world.curKey;
+    const rW=room?room.rw||C.ROOM_W:C.ROOM_W, rH=room?room.rh||C.ROOM_H:C.ROOM_H;
+    const tx0=Math.max(0,(this.camX/C.TILE)|0), tx1=Math.min(rW-1,((this.camX+C.VIEW_W)/C.TILE)|0);
+    const ty0=Math.max(0,(this.camY/C.TILE)|0), ty1=Math.min(rH-1,((this.camY+C.VIEW_H)/C.TILE)|0);
+    if(room)for(let y=ty0;y<=ty1;y++)for(let x=tx0;x<=tx1;x++)if(room.tiles[y][x]!==0)Spr.tile(c,x,y,room.tiles[y][x],rk,this.gameFrame);
+
+    // Corpses, pickups
+    this.corpses.forEach(co=>co.draw(c));
+    // Show interact prompt near corpses
+    if(!BreedMenu.active) {
+      this.corpses.forEach(co => {
+        if(!co.alive||!co.interactable||co.draining||co.breeding) return;
+        const cdist = Math.hypot((q.x+7)-(co.x+8),(q.y+7)-(co.y+8));
+        if(cdist < 30) {
+          const bp=Math.sin(this.gameFrame*0.1)*0.3+0.7;
+          c.globalAlpha=bp*0.8;
+          c.fillStyle='#ddaa00';c.font='bold 7px monospace';c.textAlign='center';
+          c.fillText('[SPACE]',co.x+8,co.y-2);
+          c.globalAlpha=1;c.textAlign='left';
+        }
+      });
+    }
+    this.pickups.forEach(pk=>pk.draw(c));
+
+    // Enemies
+    this.enemies.forEach(e=>e.draw(c));
+
+    // Drones
+    this.drones.forEach(d=>Spr.drone(c,d));
+
+    // Queen
+    const q=this.queen;
+    if(q.invincible<=0||q.invincible%4<2) Spr.queen(c,q,this.gameFrame);
+    // Desperate mode aura
+    if(q.desperate) {
+      const dp=Math.sin(this.gameFrame*0.12)*0.15+0.2;
+      c.globalAlpha=dp;c.fillStyle='#f44';
+      c.beginPath();c.arc(q.x+7,q.y+7,12,0,Math.PI*2);c.fill();c.globalAlpha=1;
+    }
+
+    // Attack flash (red+bigger when desperate)
+    if(q.attacking&&q.attackTimer>6){
+      if(q.desperate) {
+        const atk={x:q.facing>0?q.x+q.w-2:q.x-20,y:q.y-2,w:22,h:18};
+        c.globalAlpha=0.4;c.fillStyle='#f44';
+        c.beginPath();c.arc(atk.x+atk.w/2,atk.y+atk.h/2,10,0,Math.PI*2);c.fill();
+        c.globalAlpha=0.2;c.fillStyle='#fa0';
+        c.beginPath();c.arc(atk.x+atk.w/2,atk.y+atk.h/2,13,0,Math.PI*2);c.fill();
+        c.globalAlpha=1;
+      } else {
+        const atk=q.getAttackBounds();
+        c.globalAlpha=0.35;c.fillStyle='#0cf';
+        c.beginPath();c.arc(atk.x+atk.w/2,atk.y+atk.h/2,7,0,Math.PI*2);c.fill();
+        c.globalAlpha=0.15;c.fillStyle='#0ff';
+        c.beginPath();c.arc(atk.x+atk.w/2,atk.y+atk.h/2,9,0,Math.PI*2);c.fill();
+        c.globalAlpha=1;
+      }
+    }
+
+    this.particles.draw(c);
+
+    c.restore(); // end camera transform
+
+    // Vignette
+    const vig=c.createRadialGradient(C.VIEW_W/2,C.VIEW_H/2,C.VIEW_W*0.35,C.VIEW_W/2,C.VIEW_H/2,C.VIEW_W*0.7);
+    vig.addColorStop(0,'rgba(0,0,0,0)');vig.addColorStop(1,'rgba(0,0,0,0.5)');
+    c.fillStyle=vig;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
+    c.restore();
+
+    // Breed menu overlay
+    BreedMenu.draw(c, this.gameFrame);
+
+    // Transition fade
+    if(this.world.transAlpha>0){c.fillStyle=`rgba(0,0,0,${this.world.transAlpha})`;c.fillRect(0,0,C.VIEW_W,C.VIEW_H)}
+
+    // XP bar
+    const xpW=80,xpH=3,xpX=10,xpY=20;
+    c.fillStyle='rgba(0,0,0,0.5)';c.fillRect(xpX,xpY,xpW,xpH);
+    c.fillStyle=C.COLORS.queen;c.fillRect(xpX,xpY,xpW*(this.xpNext>0?this.xp/this.xpNext:0),xpH);
+
+    // Minimap
+    this._drawMinimap();
+  },
+
+  _drawMinimap() {
+    const mc=mmCtx;
+    mc.fillStyle='rgba(15,12,4,0.85)';mc.fillRect(0,0,100,80);
+    mc.strokeStyle='#2a2010';mc.strokeRect(0,0,100,80);
+    // Compute bounds across all rooms (handles negative coords + wider layout)
+    const roomList=Object.keys(this.world.rooms);
+    let minX=0,minY=0,maxX=0,maxY=0;
+    roomList.forEach(k=>{const [rx,ry]=k.split(',').map(Number);
+      if(rx<minX)minX=rx;if(ry<minY)minY=ry;if(rx>maxX)maxX=rx;if(ry>maxY)maxY=ry});
+    const cols=maxX-minX+1, rows=maxY-minY+1;
+    // Fit cells: dynamic size with 1px gap, leave 4px margins on each side
+    const availW=92, availH=72;
+    const rs=Math.max(6, Math.min(18, Math.floor(Math.min(availW/cols, availH/rows))-1));
+    const gap=1;
+    const totalW=cols*(rs+gap)-gap, totalH=rows*(rs+gap)-gap;
+    const offX=Math.floor((100-totalW)/2), offY=Math.floor((80-totalH)/2);
+    roomList.forEach(k=>{
+      const [rx,ry]=k.split(',').map(Number);
+      const mx=offX+(rx-minX)*(rs+gap), my=offY+(ry-minY)*(rs+gap);
+      if(this.queen.visited.has(k)){
+        mc.fillStyle=k===this.world.curKey?'#4a3a18':'#1a1408';
+        mc.fillRect(mx,my,rs,rs);
+        mc.strokeStyle=k===this.world.curKey?'#8a6a28':'#2a2010';
+        mc.strokeRect(mx,my,rs,rs);
+        if(k===this.world.curKey){
+          mc.fillStyle=C.COLORS.queen;
+          const cr=this.world.rooms[k];
+          const rpw=(cr.rw||C.ROOM_W)*C.TILE,rph=(cr.rh||C.ROOM_H)*C.TILE;
+          mc.fillRect(mx+(this.queen.x/rpw)*rs-1,my+(this.queen.y/rph)*rs-1,3,3);
+        }
+      } else {mc.fillStyle='#0d0a04';mc.fillRect(mx,my,rs,rs)}
+    });
+  }
+};
+
+// ======================== ESC MENU ========================
+let escOpen=false, escIdx=0;
+const ESC_ITEMS=[
+  {label:'RESUME',fn(){closeEsc()}},
+  {label:'RESTART ROOM',fn(){closeEsc();const q=Game.queen;q.hp=q.maxHp;q.vx=0;q.vy=0;q.attacking=false;Game.world.loadRoom(Game.world.curKey)}},
+  {label:'RETURN TO TITLE',fn(){closeEsc();Game.running=false;document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex'}}
+];
+function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc()}
+function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible')}
+function renderEsc(){
+  const c=document.getElementById('menuItems');
+  let h='';ESC_ITEMS.forEach((it,i)=>{h+=`<div class="menu-item${i===escIdx?' sel':''}" id="mi${i}">${it.label}</div>`});
+  c.innerHTML=h;
+  ESC_ITEMS.forEach((it,i)=>{document.getElementById('mi'+i).onclick=()=>{escIdx=i;it.fn()}});
+}
+function hlEsc(){ESC_ITEMS.forEach((_,i)=>{const el=document.getElementById('mi'+i);if(el){el.className='menu-item'+(i===escIdx?' sel':'')}})}
+window.addEventListener('keydown',e=>{
+  if(e.code==='Escape'){e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
+  if(escOpen){e.preventDefault();e.stopPropagation();
+    if(e.code==='ArrowUp'||e.code==='KeyW'){escIdx=(escIdx-1+ESC_ITEMS.length)%ESC_ITEMS.length;hlEsc()}
+    if(e.code==='ArrowDown'||e.code==='KeyS'){escIdx=(escIdx+1)%ESC_ITEMS.length;hlEsc()}
+    if(e.code==='Space'||e.code==='Enter'){ESC_ITEMS[escIdx].fn()}}
+},true);
+const mb=document.getElementById('btn-menu');
+if(mb)mb.addEventListener('touchstart',e=>{e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc()},{passive:false});
+
+// ======================== TITLE SCREEN ========================
+document.getElementById('startBtn').onclick=()=>{
+  document.getElementById('titleScreen').style.display='none';
+  Game.queen.hp=Game.queen.maxHp;Game.queen.x=10*C.TILE;Game.queen.y=16*C.TILE;
+  Game.drones=[];for(let i=0;i<24;i++)Game.drones.push(new Drone(Game.queen));
+  Game.honey=50;Game.royalJelly=0;Game.level=1;Game.xp=0;Game.xpNext=25;
+  Game.queen.maxHp=5;Game.maxHoney=100;
+  DroneStats.reset();
+  Game.queen.visited=new Set(['0,0']);
+  Game.init();
+};
+
+// ======================== GAME LOOP ========================
+buildRooms();
+function loop() {
+  if(Game.running&&!escOpen){Game.update();Game.draw()}
+  else if(Game.running&&escOpen){Game.draw()}
+  requestAnimationFrame(loop);
+}
+loop();
+
+// Android bridge hooks
+window.onGamePause=function(){Game.paused=true};
+window.onGameResume=function(){Game.paused=false};
+</script>
+</body>
+</html>

@@ -87,14 +87,21 @@ PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
          pulsing violet aura, shimmering elite corpse, +50% on both regen
          and stat-return breeding (shown in breed menu), elite death cause.
          Boss corpse counts as elite.
-[ ] 2.6  Pickups from kills: honey droplets, royal jelly drops, rare
+[x] 2.6  Pickups from kills: honey droplets, royal jelly drops, rare
          "genetic material" that grants a free +1% to a random stat.
+         DONE 2026-07-04: honey/jelly/heart drops already existed; added
+         genetic material (cyan gem, 5% drop, 25% from elites) — +1% to a
+         random stat on pickup with named popup.
 [ ] 2.7  2-3 new rooms: Abandoned Comb (dark, limited visibility radius),
          Flooded Cell (slow-movement water tiles), Throne Approach (leads
          to the boss, gauntlet layout).
-[ ] 2.8  Royal jelly spending — currently harvested but underused. Ideas:
+[x] 2.8  Royal jelly spending — currently harvested but underused. Ideas:
          temporary queen buffs (speed burst, invulnerability shell), or
          instant incubation of a pending breed.
+         DONE 2026-07-04: Jelly Shell on C — 3 royal jelly buys a shell
+         absorbing the next 2 hits (purple bubble, per-hit popups). All
+         queen damage refactored through Game.damageQueen so the shell
+         covers contact, hazards, and the bee-eater. Persisted in save.
 
 --------------------------------------------------------------------------------
 PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
@@ -225,5 +232,10 @@ PROGRESS LOG
             trimmed, queen base HP 6. Honey Stores now clears with drones
             to spare; deep rooms remain deadly for a passive queen (fine —
             players dodge). NEEDS HUMAN PLAYTEST before closing 3.6.
+2026-07-04  Done: 2.6 (genetic material) + 2.8 (Jelly Shell on C key).
+            Queen damage centralized in Game.damageQueen. Verified
+            in-browser: genetic +1% random stat, shell costs 3 jelly,
+            absorbs exactly 2 hits then shatters, third hit lands.
+            Phase 2 remaining: 2.7 new rooms only.
 
 ================================================================================

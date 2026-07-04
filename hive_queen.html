@@ -46,12 +46,13 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div class="start-btn" id="continueBtn" style="display:none;margin-top:10px;font-size:11px;padding:8px 30px">CONTINUE</div>
   <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
-    <div style="color:#998844"><span style="color:#ddaa00">MOVE</span> &nbsp; Arrows / WASD &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
+    <div style="color:#998844"><span style="color:#ddaa00">MOVE</span> &nbsp; Arrows / WASD &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
     <div style="margin-top:8px;color:#887744">&#x25BC; <span style="color:#cc9922">KILL INTRUDERS</span> — your drones auto-attack nearby threats</div>
     <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — press attack (X/Z) on honeycomb or royal jelly to collect before enemies raid them</div>
     <div>&#x25BC; <span style="color:#cc9922">SEED CORPSES</span> — press Space on a dead enemy to open the breed menu</div>
     <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest drones to upgrade a stat (+1% per drone) or regenerate new drones using your yield multiplier</div>
     <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
+    <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
     <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press Space to consume a drone and heal (or gain +1 max HP if full)</div>
@@ -223,6 +224,8 @@ const Sfx = {
     bossCharge() { this._tone('sawtooth', 200, 700, 0.15, 0.18); this._hiss(0.2, 0.15, 1200) },
     birdCry()    { this._tone('sawtooth', 1800, 500, 0.35, 0.12); this._tone('square', 1300, 400, 0.3, 0.07, 0.05) },
     reanimate()  { this._tone('sawtooth', 130, 55, 0.45, 0.2); this._tone('square', 90, 45, 0.4, 0.1, 0.08); this._hiss(0.3, 0.08, 350, 0.1) },
+    shield()     { this._tone('sine', 600, 1200, 0.12, 0.14); this._tone('sine', 900, 1500, 0.1, 0.09, 0.06); this._hiss(0.08, 0.05, 2500) },
+    shieldPop()  { this._tone('sine', 1200, 500, 0.15, 0.15); this._hiss(0.1, 0.1, 1600) },
     fanfare()    { const n = [523, 659, 784, 1047]; n.forEach((f, i) => this._tone('triangle', f, f, 0.12, 0.13, i * 0.09)) }
   }
 };
@@ -1089,10 +1092,18 @@ class Pickup {
   }
   collect() {
     if(!this.alive)return; this.alive=false;
+    let msg='+ '+this.item.replace('_',' ').toUpperCase();
     if(this.item==='honey'){Game.honey=Math.min(Game.honey+10,Game.maxHoney);if(Game.stats)Game.stats.honey+=10}
     else if(this.item==='royal_jelly'){Game.royalJelly++;if(Game.stats)Game.stats.jelly++}
     else if(this.item==='heart'){Game.queen.hp=Math.min(Game.queen.hp+1,Game.queen.maxHp);Game.addFloat(Game.queen.x+7,Game.queen.y-4,'+1','#4f8')}
-    Game.showPopup('+ '+this.item.replace('_',' ').toUpperCase());
+    else if(this.item==='genetic'){
+      const opts=[['droneHp','DRONE HP'],['droneAtk','DRONE ATK'],['droneDef','DRONE DEF'],['droneSpd','DRONE SPD'],['queenAtk','QUEEN ATK'],['queenDef','QUEEN DEF'],['count','YIELD']];
+      const p=opts[(Math.random()*opts.length)|0];
+      DroneStats[p[0]]+=0.01;
+      msg='GENETIC MATERIAL! '+p[1]+' +1%';
+      Game.addFloat(this.x+4,this.y-6,'+1% '+p[1],'#4fe');
+    }
+    Game.showPopup(msg);
     Game.particles.emit(this.x+4,this.y+4,6,C.COLORS.honey,{speed:2,life:15,sz:2});
     Bridge.vibrate(10);Sfx.play('pickup');
   }
@@ -1100,7 +1111,7 @@ class Pickup {
     if(!this.alive)return;
     const b=Math.sin(this.bob*0.08)*2;
     const a=this.life<60?this.life/60:1;c.globalAlpha=a;
-    c.fillStyle=this.item==='royal_jelly'?'#bb66ff':this.item==='heart'?'#ff4444':C.COLORS.honey;
+    c.fillStyle=this.item==='royal_jelly'?'#bb66ff':this.item==='heart'?'#ff4444':this.item==='genetic'?'#44ffcc':C.COLORS.honey;
     c.fillRect(this.x,this.y+b-1,8,8);
     c.fillStyle='#fff';c.fillRect(this.x+2,this.y+b+1,4,4);
     c.globalAlpha=1;
@@ -1504,11 +1515,9 @@ const Bird = {
           Sfx.play('hurt'); Game.screenShake=Math.max(Game.screenShake,4); Bridge.vibrate(40);
         } else if(q.invincible<=0&&Math.hypot(q.x+7-this.x,q.y+7-this.y)<22){
           const dmg=Math.max(1,Math.round(1/DroneStats.queenDef));
-          q.hp-=dmg;q.invincible=C.INVINCIBLE_TIME;
-          q.vx=(Math.random()-0.5)*6;q.vy=(Math.random()-0.5)*6;
-          Game.lastHit='bird';Game.lastHitElite=false;
-          Game.hitStop=3;Game.addFloat(q.x+7,q.y-4,'-'+dmg,'#f44');
-          Game.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
+          if(Game.damageQueen(dmg,'bird',false)){
+            q.vx=(Math.random()-0.5)*6;q.vy=(Math.random()-0.5)*6;
+          }
         }
       }
       if(this.timer<=0)this.reset();
@@ -2609,10 +2618,11 @@ const Game = {
 
     // Hazards
     if(Phys.checkHazards(q)&&q.invincible<=0) {
-      const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));q.hp-=hzDmg;q.invincible=C.INVINCIBLE_TIME;const hkx=(Math.random()-0.5)*4,hky=(Math.random()-0.5)*4;q.vx=hkx;q.vy=hky;this.lastHit='hazard';this.lastHitElite=false;
-      this.hitStop=3;this.addFloat(q.x+7,q.y-4,'-'+hzDmg,'#f44');
-      this.screenShake=10;Bridge.vibrate(80);Sfx.play('hurt');
-      this.particles.emit(q.x+7,q.y+q.h,10,'#ff4444',{speed:3,life:20,sz:2});
+      const hzDmg=Math.max(1,Math.round(1/DroneStats.queenDef));
+      if(this.damageQueen(hzDmg,'hazard',false)){
+        q.vx=(Math.random()-0.5)*4;q.vy=(Math.random()-0.5)*4;
+        this.screenShake=10;
+      }
     }
 
     // Room transitions
@@ -2702,11 +2712,11 @@ const Game = {
 
       // Contact damage
       if(q.invincible<=0&&Phys.overlap(q.getBounds(),e.getBounds())) {
-        const kx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
-        const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));q.hp-=qDmg;q.invincible=C.INVINCIBLE_TIME;const ky=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;q.vx=kx;q.vy=ky;this.lastHit=e.type;this.lastHitElite=!!e.elite;
-        this.hitStop=3;this.addFloat(q.x+7,q.y-4,'-'+qDmg,'#f44');
-        this.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
-        this.particles.emit(q.x+7,q.y+7,8,'#ff4444',{speed:3,life:15,sz:2});
+        const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));
+        if(this.damageQueen(qDmg,e.type,e.elite)){
+          q.vx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
+          q.vy=(q.y<e.y)?-C.KNOCKBACK:C.KNOCKBACK;
+        }
       }
     });
 
@@ -2772,6 +2782,19 @@ const Game = {
       this.showPopup('SWARM AT CAPACITY');
     }
 
+    // Jelly Shell (C): 3 royal jelly buys a shell that absorbs the next 2 hits
+    if(Input.pressed('KeyC')&&!BreedMenu.active) {
+      if(q.shield>0) this.showPopup('SHELL ALREADY ACTIVE ('+q.shield+' HITS)');
+      else if(this.royalJelly>=3){
+        this.royalJelly-=3;q.shield=2;
+        this.particles.emit(q.x+7,q.y+7,16,'#bb66ff',{speed:3,up:1,life:22,sz:2});
+        this.particles.emit(q.x+7,q.y+7,8,'#ddaaff',{speed:2,up:2,life:16,sz:1});
+        this.showPopup('JELLY SHELL — ABSORBS 2 HITS  (-3 💎)');
+        Sfx.play('shield');Bridge.vibrate(20);
+      }
+      else this.showPopup('NEED 3 ROYAL JELLY FOR SHELL');
+    }
+
     // Cap drones
     while(this.drones.length>C.DRONE_CAP) {
       const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit');
@@ -2820,7 +2843,7 @@ const Game = {
   _saveGame() {
     const q=this.queen, ds=DroneStats;
     Bridge.save({v:1,
-      hp:q.hp, maxHp:q.maxHp, x:q.x, y:q.y,
+      hp:q.hp, maxHp:q.maxHp, x:q.x, y:q.y, shield:q.shield||0,
       honey:this.honey, maxHoney:this.maxHoney, royalJelly:this.royalJelly,
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:this.drones.filter(d=>d.alive).length,
@@ -2832,6 +2855,26 @@ const Game = {
 
   addFloat(x,y,txt,col) {
     (this.floats||(this.floats=[])).push({x,y,txt:String(txt),col,life:38,vy:-0.7});
+  },
+
+  // All queen damage funnels through here so the Jelly Shell covers every source.
+  // Returns true if damage landed, false if blocked (shield or i-frames).
+  damageQueen(dmg, source, elite) {
+    const q=this.queen;
+    if(q.invincible>0) return false;
+    if(q.shield>0){
+      q.shield--;q.invincible=30;
+      this.particles.emit(q.x+7,q.y+7,12,'#bb66ff',{speed:3,life:18,sz:2});
+      this.showPopup(q.shield>0?'JELLY SHELL HOLDS ('+q.shield+' LEFT)':'JELLY SHELL SHATTERED!');
+      Sfx.play('shieldPop');Bridge.vibrate(30);
+      return false;
+    }
+    q.hp-=dmg;q.invincible=C.INVINCIBLE_TIME;
+    this.lastHit=source;this.lastHitElite=!!elite;
+    this.hitStop=3;this.addFloat(q.x+7,q.y-4,'-'+dmg,'#f44');
+    this.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
+    this.particles.emit(q.x+7,q.y+7,8,'#ff4444',{speed:3,life:15,sz:2});
+    return true;
   },
 
   _recapHTML() {
@@ -2900,6 +2943,8 @@ const Game = {
       if(Math.random()<0.6) this.pickups.push(new Pickup(e.x+4+i*6,e.y,item));
     });
     if(Math.random()<0.1)this.pickups.push(new Pickup(e.x+8,e.y,'heart'));
+    // Rare genetic material — elites are far more likely to carry it
+    if(Math.random()<(e.elite?0.25:0.05))this.pickups.push(new Pickup(e.x+8,e.y+2,'genetic'));
     // XP
     this.addXP(e.xpValue);
 
@@ -2983,6 +3028,16 @@ const Game = {
 
     // Queen
     if(q.invincible<=0||q.invincible%4<2) Spr.queen(c,q,this.gameFrame);
+    // Jelly Shell bubble
+    if(q.shield>0){
+      const sp=Math.sin(this.gameFrame*0.15)*0.08+0.28;
+      c.save();c.globalAlpha=sp;
+      c.strokeStyle='#cc88ff';c.lineWidth=1.5;
+      c.beginPath();c.arc(q.x+7,q.y+8,13+Math.sin(this.gameFrame*0.1),0,Math.PI*2);c.stroke();
+      c.globalAlpha=sp*0.5;c.fillStyle='#bb66ff';
+      c.beginPath();c.arc(q.x+7,q.y+8,13,0,Math.PI*2);c.fill();
+      c.restore();
+    }
     // Desperate mode aura
     if(q.desperate) {
       const dp=Math.sin(this.gameFrame*0.12)*0.15+0.2;
@@ -3177,7 +3232,7 @@ function startGame(save){
   Sfx.play('fanfare');
   document.getElementById('titleScreen').style.display='none';
   const q=Game.queen;
-  q.maxHp=6;q.hp=6;q.x=10*C.TILE;q.y=16*C.TILE;q.vx=0;q.vy=0;
+  q.maxHp=6;q.hp=6;q.shield=0;q.x=10*C.TILE;q.y=16*C.TILE;q.vx=0;q.vy=0;
   Game.drones=[];  // Game.init() seeds the starting 24
   Game.honey=50;Game.royalJelly=0;Game.level=1;Game.xp=0;Game.xpNext=25;
   Game.maxHoney=100;
@@ -3190,7 +3245,7 @@ function startGame(save){
   Game.init();
   if(save&&save.v===1){
     try{
-      q.maxHp=save.maxHp;q.hp=Math.min(save.hp,save.maxHp);
+      q.maxHp=save.maxHp;q.hp=Math.min(save.hp,save.maxHp);q.shield=save.shield||0;
       Game.honey=save.honey;Game.maxHoney=save.maxHoney;Game.royalJelly=save.royalJelly;
       Game.level=save.level;Game.xp=save.xp;Game.xpNext=save.xpNext;
       const st=save.stats||{};

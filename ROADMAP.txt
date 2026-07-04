@@ -17,14 +17,20 @@ PHASE 1 — CORE POLISH (make what exists feel complete)
          menu navigation, wave complete.
          DONE 2026-07-04: Sfx module, 19 procedural sounds wired into all
          game events (combat, harvest, breeding, menus, portals, death).
-[ ] 1.2  Background music — simple procedural hive-hum / ambient loop with
+[x] 1.2  Background music — simple procedural hive-hum / ambient loop with
          intensity that rises when enemies aggro the queen.
+         DONE 2026-07-04: Music module — detuned saw hum + breathing LFO +
+         wing-buzz noise, tension dyad ramps with enemy count/aggro/low HP.
 [x] 1.3  Mute toggle in the ESC menu (persist preference to localStorage).
          DONE 2026-07-04: SOUND ON/OFF item in ESC menu, persists to
          localStorage key 'hive_queen_muted'.
-[ ] 1.4  Wire up the save/load system. Storage.save()/Storage.load() exist
+[x] 1.4  Wire up the save/load system. Storage.save()/Storage.load() exist
          at lines ~126-127 but are NEVER CALLED. Save on wave complete and
          room transition; add CONTINUE option to the title screen.
+         DONE 2026-07-04: autosave every ~5s + on return-to-title (stats,
+         resources, level, drones, room, position, visited). CONTINUE button
+         on title screen restores the run. Also fixed: drone double-seed
+         (48 -> intended 24) and stale hp > maxHp on new game.
 [ ] 1.5  Game over screen — stats recap (waves survived, enemies killed,
          drones bred, resources harvested) + RETRY / TITLE options.
 [ ] 1.6  Death cause message ("Slain by Giant Hornet in the Brood Chamber").
@@ -124,5 +130,12 @@ PROGRESS LOG
             1.3 (mute toggle in ESC menu, persisted). Verified in-browser:
             no console errors, all sound generators run, gameplay clean.
             Next up: 1.2 (ambient music) or 1.4 (wire up save/load).
+2026-07-04  Done: 1.2 (ambient hive music with combat-reactive tension
+            layer), 1.4 (autosave + CONTINUE). Fixed two latent bugs:
+            starting drones were 48 (24 seeded twice, intended 24) and
+            hp could exceed maxHp when starting a new game after leveling.
+            Verified in-browser: full save/restore cycle incl. non-default
+            room, music start/stop/mute, no console errors.
+            Next up: 1.5 (game over screen) or 1.7/1.8 (combat feel).
 
 ================================================================================

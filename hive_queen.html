@@ -38,6 +38,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div class="title">HIVE QUEEN</div>
   <div class="subtitle">DEFEND THE COLONY</div>
   <div class="start-btn" id="startBtn">ENTER THE HIVE</div>
+  <div class="start-btn" id="continueBtn" style="display:none;margin-top:10px;font-size:11px;padding:8px 30px">CONTINUE</div>
   <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
     <div style="color:#998844"><span style="color:#ddaa00">MOVE</span> &nbsp; Arrows / WASD &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
@@ -148,6 +149,7 @@ const Sfx = {
   setMuted(m) {
     this.muted = m;
     try { localStorage.setItem('hive_queen_muted', m ? '1' : '0') } catch(e) {}
+    if (typeof Music !== 'undefined') Music.setMuted(m);
   },
   // Single oscillator tone with pitch sweep + exponential fade
   _tone(type, f0, f1, dur, vol, delay) {
@@ -201,6 +203,60 @@ const Sfx = {
   }
 };
 Sfx.init();
+
+// ======================== MUSIC (ambient hive hum) ========================
+const Music = {
+  playing: false, intensity: 0, _nodes: null, _tension: null,
+  start() {
+    if (this.playing || !Sfx.ctx) return;
+    const ctx = Sfx.ctx;
+    const out = ctx.createGain(); out.gain.value = Sfx.muted ? 0 : 1; out.connect(Sfx.master);
+    // Base hum: two detuned saws through a lowpass — the colony at rest
+    const humGain = ctx.createGain(); humGain.gain.value = 0.045;
+    const lp = ctx.createBiquadFilter(); lp.type = 'lowpass'; lp.frequency.value = 260; lp.Q.value = 0.5;
+    const o1 = ctx.createOscillator(); o1.type = 'sawtooth'; o1.frequency.value = 55;
+    const o2 = ctx.createOscillator(); o2.type = 'sawtooth'; o2.frequency.value = 55.6;
+    o1.connect(lp); o2.connect(lp); lp.connect(humGain); humGain.connect(out);
+    // Slow breathing LFO on the hum
+    const lfo = ctx.createOscillator(); lfo.frequency.value = 0.13;
+    const lfoG = ctx.createGain(); lfoG.gain.value = 0.015;
+    lfo.connect(lfoG); lfoG.connect(humGain.gain);
+    // Wing-buzz noise layer
+    const n = (ctx.sampleRate * 2) | 0, buf = ctx.createBuffer(1, n, ctx.sampleRate), d = buf.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = Math.random() * 2 - 1;
+    const noise = ctx.createBufferSource(); noise.buffer = buf; noise.loop = true;
+    const bp = ctx.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 220; bp.Q.value = 1.2;
+    const ng = ctx.createGain(); ng.gain.value = 0.012;
+    noise.connect(bp); bp.connect(ng); ng.connect(out);
+    // Tension layer: minor-third dyad with tremolo, silent until intensity rises
+    const tGain = ctx.createGain(); tGain.gain.value = 0;
+    const tlp = ctx.createBiquadFilter(); tlp.type = 'lowpass'; tlp.frequency.value = 900;
+    const t1 = ctx.createOscillator(); t1.type = 'sawtooth'; t1.frequency.value = 110;
+    const t2 = ctx.createOscillator(); t2.type = 'sawtooth'; t2.frequency.value = 130.8;
+    t1.connect(tlp); t2.connect(tlp); tlp.connect(tGain); tGain.connect(out);
+    const trem = ctx.createOscillator(); trem.frequency.value = 5.5;
+    const tremG = ctx.createGain(); tremG.gain.value = 0.012;
+    trem.connect(tremG); tremG.connect(tGain.gain);
+    const sources = [o1, o2, lfo, noise, t1, t2, trem];
+    sources.forEach(s => s.start());
+    this._nodes = { out, sources }; this._tension = tGain;
+    this.playing = true;
+    this.setIntensity(this.intensity);
+  },
+  stop() {
+    if (!this.playing) return;
+    try { this._nodes.sources.forEach(s => s.stop()) } catch(e) {}
+    try { this._nodes.out.disconnect() } catch(e) {}
+    this.playing = false; this._nodes = null; this._tension = null;
+  },
+  setIntensity(v) {
+    this.intensity = Math.max(0, Math.min(1, v));
+    if (this._tension && Sfx.ctx) this._tension.gain.linearRampToValueAtTime(this.intensity * 0.05, Sfx.ctx.currentTime + 0.5);
+  },
+  setMuted(m) {
+    if (this._nodes && Sfx.ctx) this._nodes.out.gain.linearRampToValueAtTime(m ? 0 : 1, Sfx.ctx.currentTime + 0.1);
+  }
+};
 
 // ======================== INPUT ========================
 const Input = {
@@ -2194,9 +2250,32 @@ const Game = {
       this.world.loadRoom('0,0');this.screenShake=15;
     }
 
+    // Music: start once audio unlocks, ramp tension with threat level
+    if(this.gameFrame%30===0) {
+      if(!Music.playing) Music.start();
+      const en=this.enemies.filter(e=>e.alive);
+      const ag=en.filter(e=>e.aggro).length;
+      Music.setIntensity(en.length*0.06 + ag*0.2 + (q.hp<=2?0.35:0));
+    }
+
+    // Autosave every ~5 seconds
+    if(this.gameFrame%300===0) this._saveGame();
+
     if(this.screenShake>0)this.screenShake--;
     if(this.popupTimer>0)this.popupTimer--;
     Input.flush();
+  },
+
+  _saveGame() {
+    const q=this.queen, ds=DroneStats;
+    Bridge.save({v:1,
+      hp:q.hp, maxHp:q.maxHp, x:q.x, y:q.y,
+      honey:this.honey, maxHoney:this.maxHoney, royalJelly:this.royalJelly,
+      level:this.level, xp:this.xp, xpNext:this.xpNext,
+      drones:this.drones.filter(d=>d.alive).length,
+      room:this.world.curKey, visited:[...(q.visited||['0,0'])],
+      stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
+    });
   },
 
   _killEnemy(e) {
@@ -2381,7 +2460,7 @@ const ESC_ITEMS=[
   {label:'RESUME',fn(){closeEsc()}},
   {label:'RESTART ROOM',fn(){closeEsc();const q=Game.queen;q.hp=q.maxHp;q.vx=0;q.vy=0;q.attacking=false;Game.world.loadRoom(Game.world.curKey)}},
   {label(){return 'SOUND: '+(Sfx.muted?'OFF':'ON')},fn(){Sfx.setMuted(!Sfx.muted);renderEsc();if(!Sfx.muted)Sfx.play('menuSel')}},
-  {label:'RETURN TO TITLE',fn(){closeEsc();Game.running=false;document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex'}}
+  {label:'RETURN TO TITLE',fn(){closeEsc();Game._saveGame();Game.running=false;Music.stop();document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex';refreshContinueBtn()}}
 ];
 function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc();Sfx.play('menuOpen')}
 function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible');Sfx.play('menuClose')}
@@ -2403,17 +2482,44 @@ const mb=document.getElementById('btn-menu');
 if(mb)mb.addEventListener('touchstart',e=>{e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc()},{passive:false});
 
 // ======================== TITLE SCREEN ========================
-document.getElementById('startBtn').onclick=()=>{
+function refreshContinueBtn(){
+  const s=Bridge.load();
+  document.getElementById('continueBtn').style.display=(s&&s.v===1)?'':'none';
+}
+function startGame(save){
   Sfx.play('fanfare');
   document.getElementById('titleScreen').style.display='none';
-  Game.queen.hp=Game.queen.maxHp;Game.queen.x=10*C.TILE;Game.queen.y=16*C.TILE;
-  Game.drones=[];for(let i=0;i<24;i++)Game.drones.push(new Drone(Game.queen));
+  const q=Game.queen;
+  q.maxHp=5;q.hp=5;q.x=10*C.TILE;q.y=16*C.TILE;q.vx=0;q.vy=0;
+  Game.drones=[];  // Game.init() seeds the starting 24
   Game.honey=50;Game.royalJelly=0;Game.level=1;Game.xp=0;Game.xpNext=25;
-  Game.queen.maxHp=5;Game.maxHoney=100;
+  Game.maxHoney=100;
   DroneStats.reset();
-  Game.queen.visited=new Set(['0,0']);
+  q.visited=new Set(['0,0']);
   Game.init();
-};
+  if(save&&save.v===1){
+    try{
+      q.maxHp=save.maxHp;q.hp=Math.min(save.hp,save.maxHp);
+      Game.honey=save.honey;Game.maxHoney=save.maxHoney;Game.royalJelly=save.royalJelly;
+      Game.level=save.level;Game.xp=save.xp;Game.xpNext=save.xpNext;
+      const st=save.stats||{};
+      for(const k in st)if(typeof DroneStats[k]==='number'&&typeof st[k]==='number')DroneStats[k]=st[k];
+      Game.drones=[];
+      const n=Math.max(0,Math.min(save.drones|0,C.DRONE_CAP));
+      for(let i=0;i<n;i++)Game.drones.push(new Drone(q));
+      q.visited=new Set(save.visited&&save.visited.length?save.visited:['0,0']);
+      if(save.room&&Game.world.rooms[save.room]){
+        Game.world.loadRoom(save.room);
+        q.x=save.x;q.y=save.y;
+      }
+      Game.showPopup('COLONY RESTORED');
+    }catch(e){}
+  }
+  Music.start();
+}
+document.getElementById('startBtn').onclick=()=>startGame(null);
+document.getElementById('continueBtn').onclick=()=>startGame(Bridge.load());
+refreshContinueBtn();
 
 // ======================== GAME LOOP ========================
 buildRooms();

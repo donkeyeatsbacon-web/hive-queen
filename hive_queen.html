@@ -221,6 +221,7 @@ const Sfx = {
     death()      { this._tone('sawtooth', 300, 40, 0.7, 0.22); this._hiss(0.4, 0.15, 300, 0.05) },
     bossRoar()   { this._tone('sawtooth', 90, 35, 0.5, 0.25); this._tone('square', 60, 30, 0.5, 0.15, 0.05); this._hiss(0.4, 0.12, 200, 0.1) },
     bossCharge() { this._tone('sawtooth', 200, 700, 0.15, 0.18); this._hiss(0.2, 0.15, 1200) },
+    birdCry()    { this._tone('sawtooth', 1800, 500, 0.35, 0.12); this._tone('square', 1300, 400, 0.3, 0.07, 0.05) },
     fanfare()    { const n = [523, 659, 784, 1047]; n.forEach((f, i) => this._tone('triangle', f, f, 0.12, 0.13, i * 0.09)) }
   }
 };
@@ -1300,6 +1301,81 @@ class Robber extends Enemy {
   }
 }
 
+// ======================== BEE-EATER BIRD ========================
+// A predator from above in open-air rooms. A growing shadow telegraphs
+// the dive; it snatches orbiting drones — or hurts a lone queen.
+const Bird = {
+  ROOMS: ['3,0','0,-1','1,-1','4,0'],  // Hive Entrance, Sky Tunnel, Royal Gardens, Outer Tunnel
+  state:'idle', timer:600, x:0, y:0,
+  reset() { this.state='idle'; this.timer=480+((Math.random()*480)|0) },
+  update() {
+    if(this.ROOMS.indexOf(Game.world.curKey)<0){ if(this.state!=='idle')this.reset(); return }
+    const q=Game.queen;
+    if(this.state==='idle'){
+      if(--this.timer<=0){
+        this.state='telegraph'; this.timer=90;
+        this.x=q.x+7+q.vx*30; this.y=q.y+7+q.vy*30;
+        Sfx.play('birdCry');
+      }
+    } else if(this.state==='telegraph'){
+      this.timer--;
+      // Shadow tracks the queen for the first half, then locks — dodge window
+      if(this.timer>45){ this.x+=(q.x+7-this.x)*0.08; this.y+=(q.y+7-this.y)*0.08 }
+      if(this.timer<=0){ this.state='dive'; this.timer=18; Sfx.play('bossCharge') }
+    } else if(this.state==='dive'){
+      this.timer--;
+      if(this.timer===9){
+        // Impact — snatch up to 2 orbiting drones under the shadow
+        let snatched=0;
+        for(let i=Game.drones.length-1;i>=0&&snatched<2;i--){
+          const d=Game.drones[i];
+          if(d.alive&&d.state==='orbit'&&Math.hypot(d.x-this.x,d.y-this.y)<26){
+            Game.particles.emit(d.x,d.y,8,'#8899aa',{speed:3,up:2,life:20,sz:2});
+            Game.drones.splice(i,1); snatched++;
+          }
+        }
+        if(snatched>0){
+          Game.showPopup('A BEE-EATER SNATCHED '+snatched+(snatched>1?' DRONES!':' DRONE!'));
+          Game.addFloat(this.x,this.y-6,'-'+snatched,'#8af');
+          Sfx.play('hurt'); Game.screenShake=Math.max(Game.screenShake,4); Bridge.vibrate(40);
+        } else if(q.invincible<=0&&Math.hypot(q.x+7-this.x,q.y+7-this.y)<22){
+          const dmg=Math.max(1,Math.round(1/DroneStats.queenDef));
+          q.hp-=dmg;q.invincible=C.INVINCIBLE_TIME;
+          q.vx=(Math.random()-0.5)*6;q.vy=(Math.random()-0.5)*6;
+          Game.lastHit='bird';Game.lastHitElite=false;
+          Game.hitStop=3;Game.addFloat(q.x+7,q.y-4,'-'+dmg,'#f44');
+          Game.screenShake=8;Bridge.vibrate(80);Sfx.play('hurt');
+        }
+      }
+      if(this.timer<=0)this.reset();
+    }
+  },
+  drawShadow(c) {
+    if(this.state!=='telegraph'&&this.state!=='dive')return;
+    const t=this.state==='dive'?1:(90-this.timer)/90;
+    const rad=4+t*14;
+    const alpha=this.state==='dive'?0.55:Math.sin(Game.gameFrame*0.3)*0.1+0.25+t*0.25;
+    c.save();c.globalAlpha=alpha;c.fillStyle='#000';
+    c.beginPath();c.ellipse(this.x,this.y+2,rad,rad*0.55,0,0,Math.PI*2);c.fill();
+    c.restore();
+  },
+  drawBird(c) {
+    if(this.state!=='dive')return;
+    const t=(18-this.timer)/18;
+    const bx=this.x+(t-0.5)*180;
+    const by=this.y-Math.abs(t-0.5)*2*150-6;
+    const flap=Math.sin(Game.gameFrame*0.9)*4;
+    c.save();c.translate(bx,by);
+    // Swooping silhouette
+    c.fillStyle='#221a10';
+    c.beginPath();c.moveTo(-10,0);c.lineTo(6,-3);c.lineTo(11,0);c.lineTo(6,3);c.closePath();c.fill();
+    c.fillStyle='#33261a';
+    c.beginPath();c.moveTo(-2,0);c.lineTo(-9,-9+flap);c.lineTo(3,-2);c.closePath();c.fill();
+    c.beginPath();c.moveTo(-2,0);c.lineTo(-9,9-flap);c.lineTo(3,2);c.closePath();c.fill();
+    c.restore();
+  }
+};
+
 // ======================== BOSS: THE HORNET QUEEN ========================
 class Boss extends Enemy {
   constructor(d) {
@@ -1515,6 +1591,7 @@ const World = {
     Game.projectiles = []; Game.corpses = []; Game.pickups = [];
     Game.queen.visited.add(key);
     if(Game.enemies.some(e=>e.isBoss)){Game.showPopup('THE HORNET QUEEN STIRS...');Sfx.play('bossRoar')}
+    Bird.reset();
     document.getElementById('roomDisplay').textContent = r.name.toUpperCase();
     // Reset drone positions
     Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.state='orbit' });
@@ -2376,6 +2453,9 @@ const Game = {
     // Room transitions
     this.world.checkTransitions(q);
 
+    // Bee-eater bird (open-air rooms)
+    Bird.update();
+
     // === STINGER ATTACK ===
     const aliveDrones = this.drones.filter(d=>d.alive).length;
     const aliveCorpses = this.corpses.filter(c=>c.alive&&!c.breeding).length;
@@ -2605,7 +2685,7 @@ const Game = {
     this.running=false;
     Music.stop();
     Bridge.clear();  // a fallen colony cannot be continued
-    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',robber:'A ROBBER BEE',hornetQueen:'THE HORNET QUEEN',hazard:'THE HIVE ITSELF'};
+    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',robber:'A ROBBER BEE',hornetQueen:'THE HORNET QUEEN',bird:'A BEE-EATER BIRD',hazard:'THE HIVE ITSELF'};
     const room=this.world.rooms[this.world.curKey];
     let killer=names[this.lastHit]||'AN UNKNOWN THREAT';
     if(this.lastHitElite)killer='AN ELITE '+killer.replace(/^(A|AN|THE) /,'');
@@ -2709,6 +2789,9 @@ const Game = {
     const ty0=Math.max(0,(this.camY/C.TILE)|0), ty1=Math.min(rH-1,((this.camY+C.VIEW_H)/C.TILE)|0);
     if(room)for(let y=ty0;y<=ty1;y++)for(let x=tx0;x<=tx1;x++)if(room.tiles[y][x]!==0)Spr.tile(c,x,y,room.tiles[y][x],rk,this.gameFrame);
 
+    // Bird shadow under everything
+    Bird.drawShadow(c);
+
     // Corpses, pickups
     this.corpses.forEach(co=>co.draw(c));
     // Show interact prompt near corpses
@@ -2761,6 +2844,7 @@ const Game = {
       }
     }
 
+    Bird.drawBird(c);
     this.particles.draw(c);
 
     // Floating combat text (world space)

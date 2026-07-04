@@ -57,8 +57,13 @@ PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
          flees to nearest portal at 1.25x speed carrying a visible honey
          blob; kill = 2 guaranteed honey drops, escape = honey gone.
          Spawned in Honey Stores (x2), Pollen Vaults, Deep Comb.
-[ ] 2.2  New enemy: Bee-Eater Bird shadow — periodic dive-bomb attack that
+[x] 2.2  New enemy: Bee-Eater Bird shadow — periodic dive-bomb attack that
          telegraphs with a shadow circle, snatches a drone if it connects.
+         DONE 2026-07-04: Bird system in 4 open-air rooms (Hive Entrance,
+         Sky Tunnel, Royal Gardens, Outer Tunnel). 1.5s growing shadow
+         (tracks queen first half, then locks = dodge window), swooping
+         silhouette, snatches up to 2 orbit drones or hits a lone queen.
+         birdCry sound, 8-16s cooldown between dives.
 [ ] 2.3  New enemy: Zombie Fly (Apocephalus) — infects a corpse; if you don't
          use the corpse in time it reanimates as a hostile drone.
 [x] 2.4  Proper boss: Hornet Queen in the Wasp Nest chamber (room 5,0 is
@@ -189,5 +194,10 @@ PROGRESS LOG
             doubled stats, aura/scale rendering, elite corpse shimmer,
             breeding math (regen 10 -> 18 vs 12; stat return 7 vs 5).
             Next up: 2.2 Bee-Eater Bird, 2.6 pickups, or 3.6 balance.
+2026-07-04  Done: 2.2 Bee-Eater Bird. Verified in-browser: idle indoors,
+            full telegraph->dive cycle outdoors, snatched exactly 2 orbit
+            drones with popup, queen hit when alone, death cause "SLAIN BY
+            A BEE-EATER BIRD IN HIVE ENTRANCE", no console errors.
+            Next up: 2.3 Zombie Fly, 2.6 pickups, or 3.6 balance pass.
 
 ================================================================================

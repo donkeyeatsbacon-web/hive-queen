@@ -222,6 +222,7 @@ const Sfx = {
     bossRoar()   { this._tone('sawtooth', 90, 35, 0.5, 0.25); this._tone('square', 60, 30, 0.5, 0.15, 0.05); this._hiss(0.4, 0.12, 200, 0.1) },
     bossCharge() { this._tone('sawtooth', 200, 700, 0.15, 0.18); this._hiss(0.2, 0.15, 1200) },
     birdCry()    { this._tone('sawtooth', 1800, 500, 0.35, 0.12); this._tone('square', 1300, 400, 0.3, 0.07, 0.05) },
+    reanimate()  { this._tone('sawtooth', 130, 55, 0.45, 0.2); this._tone('square', 90, 45, 0.4, 0.1, 0.08); this._hiss(0.3, 0.08, 350, 0.1) },
     fanfare()    { const n = [523, 659, 784, 1047]; n.forEach((f, i) => this._tone('triangle', f, f, 0.12, 0.13, i * 0.09)) }
   }
 };
@@ -795,6 +796,7 @@ const BreedMenu = {
     }
     // Breed returning drones from corpse after incubation
     this.corpse.breeding = true;
+    this.corpse.infected = false;  // breeding purges the parasite
     this.corpse.dronesInside = returnCount;
     if (isRegen) {
       Game.particles.emit(this.corpse.x+8, this.corpse.y+10, 12, '#4f4', {speed:3,up:2,life:18,sz:2});
@@ -1013,6 +1015,21 @@ class Corpse {
   update() {
     if(!this.alive)return;
     if(!this.settled) this.settled=true;
+    // Infection countdown — breeding or draining halts it
+    if(this.infected&&!this.breeding&&!this.draining){
+      this.infectTimer--;
+      if(this.infectTimer<=0){
+        this.alive=false;
+        const z=new Zombie({x:this.x,y:this.y});
+        if(this.elite){z.elite=true;z.hp*=2;z.maxHp=z.hp;z.damage*=2;z.xpValue*=2}
+        Game.enemies.push(z);
+        Game.particles.emit(this.x+8,this.y+8,15,'#66ff44',{speed:3,up:2,life:25,sz:2});
+        Game.showPopup('A CORPSE REANIMATES!');
+        Sfx.play('reanimate');
+        Game.screenShake=Math.max(Game.screenShake,4);
+        return;
+      }
+    }
     if(this.draining){this.alpha-=0.02;if(this.alpha<=0)this.alive=false}
     if(this.breeding){
       this.breedTimer++;
@@ -1036,6 +1053,16 @@ class Corpse {
       const pulse=Math.sin(Date.now()/80)*0.3+0.7;
       c.globalAlpha=this.alpha*pulse;
       c.fillStyle=this.draining?'#ff8800':C.COLORS.honey;c.fillRect(2,8,12,2);
+    }
+    if(this.infected&&!this.breeding&&!this.draining){
+      const pu=Math.sin(Date.now()/90)*0.3+0.6;
+      c.globalAlpha=this.alpha*pu;
+      c.fillStyle='#44ff44';c.fillRect(2,8,12,2);
+      // Time-left bar: green draining to red as reanimation nears
+      const frac=Math.max(0,this.infectTimer/480);
+      c.globalAlpha=this.alpha;
+      c.fillStyle=frac>0.35?'#44dd33':'#ff4433';
+      c.fillRect(2,6,(12*frac)|0,1);
     }
     c.restore();
   }
@@ -1184,7 +1211,9 @@ Enemy.TYPES = {
   mite:   {hp:6, speed:0.3, damage:1, flying:false, xp:18, loot:['royal_jelly'], targetRes:true},
   moth:   {hp:1, speed:0.9, damage:1, flying:true,  xp:8,  loot:['honey'], targetRes:true},
   beetle: {hp:3, speed:0.5, damage:1, flying:false, xp:12, loot:['honey','honey'], targetRes:true},
-  robber: {hp:2, speed:1.5, damage:1, flying:true,  xp:15, loot:[], targetRes:false}
+  robber: {hp:2, speed:1.5, damage:1, flying:true,  xp:15, loot:[], targetRes:false},
+  zombiefly: {hp:1, speed:1.1, damage:1, flying:true, xp:8,  loot:[], targetRes:false},
+  zombie:    {hp:3, speed:0.85, damage:1, flying:true, xp:15, loot:[], targetRes:false}
 };
 
 // ======================== ROBBER BEE ========================
@@ -1297,6 +1326,135 @@ class Robber extends Enemy {
       c.fillStyle='#ffcc44';c.fillRect(4,13+bob,8,5);
       c.fillStyle='#ffee88';c.fillRect(6,14+bob,4,3);
     }
+    c.restore();
+  }
+}
+
+// ======================== ZOMBIE FLY ========================
+// Apocephalus: ignores the living, seeks corpses. An infected corpse
+// reanimates as a hostile zombie drone unless bred from in time.
+class ZombieFly extends Enemy {
+  constructor(d) { super({...d, type:'zombiefly'}) }
+  update() {
+    if(!this.alive)return;
+    this.frame++;
+    if(this.hitTimer>0)this.hitTimer--;
+    if(this.invincible>0)this.invincible--;
+    // Nearest host corpse
+    let best=null,bd=1e9;
+    for(const co of Game.corpses){
+      if(!co.alive||co.breeding||co.draining||co.infected)continue;
+      const dd=Math.hypot(co.x+8-this.x-8,co.y+8-this.y-8);
+      if(dd<bd){bd=dd;best=co}
+    }
+    if(best){
+      const tx=best.x+8-this.x-8,ty=best.y+8-this.y-8,d=Math.hypot(tx,ty)||1;
+      this.x+=(tx/d)*this.speed;
+      this.y+=(ty/d)*this.speed+Math.sin(this.frame*0.2)*0.4;
+      if(bd<8){
+        best.infected=true;best.infectTimer=480;
+        this.alive=false;  // burrows into the host
+        Game.particles.emit(best.x+8,best.y+8,12,'#66ff44',{speed:2,up:1,life:20,sz:2});
+        Game.showPopup('A CORPSE HAS BEEN INFECTED!');
+        Sfx.play('reanimate');
+        return;
+      }
+    } else {
+      this.x+=this.dir*this.speed*0.6;
+      this.y+=Math.sin(this.frame*0.07)*0.5;
+      if(this.x<=this.patrolL)this.dir=1;
+      if(this.x>=this.patrolR)this.dir=-1;
+    }
+    // Wall collision
+    const etx1=((this.x+2)/C.TILE)|0,etx2=((this.x+this.w-2)/C.TILE)|0;
+    const ety1=((this.y+2)/C.TILE)|0,ety2=((this.y+this.h-2)/C.TILE)|0;
+    for(let wy=ety1;wy<=ety2;wy++)for(let wx=etx1;wx<=etx2;wx++){
+      if(Phys.solid(wx,wy)){
+        const cx=wx*C.TILE+8,cy=wy*C.TILE+8,ex=this.x+8,ey=this.y+8;
+        if(Math.abs(ex-cx)>Math.abs(ey-cy)){this.x+=(ex<cx?-1:1)*2;this.dir*=-1}
+        else this.y+=(ey<cy?-1:1)*2;
+      }
+    }
+  }
+  draw(c) {
+    if(!this.alive)return;
+    if(this.hitTimer>0&&this.hitTimer%4<2)return;
+    c.save();
+    if(this.elite){
+      const pulse=Math.sin(this.frame*0.15)*0.12+0.28;
+      c.globalAlpha=pulse;c.fillStyle='#cc66ff';
+      c.beginPath();c.arc(this.x+8,this.y+8,12,0,Math.PI*2);c.fill();
+      c.globalAlpha=1;
+    }
+    c.translate(this.x|0,this.y|0);
+    if(this.elite){c.translate(8,9);c.scale(1.3,1.3);c.translate(-8,-9)}
+    const wf=Math.sin(this.frame*1.1)*2;
+    c.globalAlpha=0.45;c.fillStyle='#aaccbb';
+    c.fillRect(2,4+wf,5,3);c.fillRect(9,4-wf,5,3);
+    c.globalAlpha=1;
+    // Humpbacked little fly with a sick green sheen
+    c.fillStyle='#2a2a22';c.fillRect(4,7,8,6);
+    c.fillStyle='#55cc44';c.fillRect(6,8,3,1);
+    c.fillStyle='#1a1a14';c.fillRect(5,5,5,3);
+    c.fillStyle='#cc3322';c.fillRect(5,5,2,2);c.fillRect(8,5,2,2);
+    c.restore();
+  }
+}
+
+// A drone corrupted by the fly — single-minded, hunts the queen.
+class Zombie extends Enemy {
+  constructor(d) {
+    super({...d, type:'zombie'});
+    this.aggro=true;this.noCorpse=true;
+    this.patrolL=this.x-40;this.patrolR=this.x+40;
+  }
+  update() {
+    if(!this.alive)return;
+    this.frame++;
+    if(this.hitTimer>0)this.hitTimer--;
+    if(this.invincible>0)this.invincible--;
+    const q=Game.queen;
+    const dx=q.x+7-this.x-8,dy=q.y+7-this.y-8,d=Math.hypot(dx,dy)||1;
+    // Lurching pursuit — surges and pauses
+    const lurch=Math.max(0,Math.sin(this.frame*0.06))*1.4+0.3;
+    this.x+=(dx/d)*this.speed*lurch;
+    this.y+=(dy/d)*this.speed*lurch+Math.sin(this.frame*0.11)*0.4;
+    const etx1=((this.x+2)/C.TILE)|0,etx2=((this.x+this.w-2)/C.TILE)|0;
+    const ety1=((this.y+2)/C.TILE)|0,ety2=((this.y+this.h-2)/C.TILE)|0;
+    for(let wy=ety1;wy<=ety2;wy++)for(let wx=etx1;wx<=etx2;wx++){
+      if(Phys.solid(wx,wy)){
+        const cx=wx*C.TILE+8,cy=wy*C.TILE+8,ex=this.x+8,ey=this.y+8;
+        if(Math.abs(ex-cx)>Math.abs(ey-cy))this.x+=(ex<cx?-1:1)*2;
+        else this.y+=(ey<cy?-1:1)*2;
+      }
+    }
+  }
+  draw(c) {
+    if(!this.alive)return;
+    if(this.hitTimer>0&&this.hitTimer%4<2)return;
+    c.save();
+    if(this.elite){
+      const pulse=Math.sin(this.frame*0.15)*0.12+0.28;
+      c.globalAlpha=pulse;c.fillStyle='#cc66ff';
+      c.beginPath();c.arc(this.x+8,this.y+8,12,0,Math.PI*2);c.fill();
+      c.globalAlpha=1;
+    }
+    c.translate(this.x|0,this.y|0);
+    if(this.elite){c.translate(8,9);c.scale(1.3,1.3);c.translate(-8,-9)}
+    // Tattered drooping wings
+    const wf=Math.sin(this.frame*0.4)*1.5;
+    c.globalAlpha=0.35;c.fillStyle='#99aa88';
+    c.fillRect(1,8+wf,5,4);c.fillRect(10,8-wf,5,4);
+    c.globalAlpha=1;
+    // Sickly olive drone body
+    c.fillStyle='#6a6a2a';c.fillRect(4,6,8,8);
+    c.fillStyle='#3a3a18';c.fillRect(4,8,8,2);c.fillRect(4,11,8,2);
+    c.fillStyle='#55552a';c.fillRect(5,3,6,4);
+    // Glowing green eyes
+    const gl=Math.sin(this.frame*0.2)*0.3+0.7;
+    c.globalAlpha=gl;c.fillStyle='#44ff44';
+    c.fillRect(5,4,2,2);c.fillRect(9,4,2,2);
+    c.globalAlpha=1;
     c.restore();
   }
 }
@@ -1581,7 +1739,7 @@ const World = {
     this.curKey = key;
     Game.enemies = r.enemies ? r.enemies.map(e => {
       if(e.boss) return Game.bossDefeated ? null : new Boss({...e});
-      const en = e.type==='robber' ? new Robber({...e}) : new Enemy({...e});
+      const en = e.type==='robber' ? new Robber({...e}) : e.type==='zombiefly' ? new ZombieFly({...e}) : new Enemy({...e});
       // ~10% chance of an elite: double stats, glowing, richer corpse
       if(Math.random()<0.1){
         en.elite=true;en.hp*=2;en.maxHp=en.hp;en.damage*=2;en.xpValue*=2;
@@ -1787,7 +1945,8 @@ function buildRooms() {
       {type:'wasp',x:560,y:120,patrolL:380,patrolR:700},
       {type:'moth',x:120,y:100,patrolL:60,patrolR:480},
       {type:'beetle',x:380,y:400,patrolL:200,patrolR:600},
-      {type:'beetle',x:160,y:300,patrolL:80,patrolR:340}
+      {type:'beetle',x:160,y:300,patrolL:80,patrolR:340},
+      {type:'zombiefly',x:340,y:240,patrolL:120,patrolR:560}
     ],
     transitions: [
       {portalX:3,portalY:20,target:'1,0',spawnX:51*C.TILE,spawnY:15*C.TILE},
@@ -2169,7 +2328,9 @@ function buildRooms() {
       {type:'beetle',x:240,y:580,patrolL:120,patrolR:380},
       {type:'wasp',x:280,y:120,patrolL:80,patrolR:440},
       {type:'hornet',x:240,y:340,patrolL:80,patrolR:440},
-      {type:'mite',x:200,y:680,patrolL:120,patrolR:380}
+      {type:'mite',x:200,y:680,patrolL:120,patrolR:380},
+      {type:'zombiefly',x:320,y:500,patrolL:120,patrolR:440},
+      {type:'zombiefly',x:160,y:160,patrolL:80,patrolR:400}
     ],
     transitions: [
       {portalX:18,portalY:3,target:'2,0',spawnX:23*C.TILE,spawnY:36*C.TILE}
@@ -2255,7 +2416,8 @@ function buildRooms() {
       {type:'wasp',x:240,y:120,patrolL:80,patrolR:540},
       {type:'hornet',x:380,y:240,patrolL:200,patrolR:600},
       {type:'moth',x:160,y:200,patrolL:80,patrolR:480},
-      {type:'beetle',x:540,y:140,patrolL:340,patrolR:680}
+      {type:'beetle',x:540,y:140,patrolL:340,patrolR:680},
+      {type:'zombiefly',x:440,y:400,patrolL:240,patrolR:640}
     ],
     transitions: [
       {portalX:22,portalY:3,target:'4,0',spawnX:19*C.TILE,spawnY:22*C.TILE},
@@ -2685,7 +2847,7 @@ const Game = {
     this.running=false;
     Music.stop();
     Bridge.clear();  // a fallen colony cannot be continued
-    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',robber:'A ROBBER BEE',hornetQueen:'THE HORNET QUEEN',bird:'A BEE-EATER BIRD',hazard:'THE HIVE ITSELF'};
+    const names={hornet:'A GIANT HORNET',wasp:'A YELLOW JACKET WASP',mite:'A VARROA MITE',moth:'A WAX MOTH',beetle:'A SMALL HIVE BEETLE',ant:'A RAIDER ANT',robber:'A ROBBER BEE',hornetQueen:'THE HORNET QUEEN',bird:'A BEE-EATER BIRD',zombiefly:'A ZOMBIE FLY',zombie:'A ZOMBIFIED DRONE',hazard:'THE HIVE ITSELF'};
     const room=this.world.rooms[this.world.curKey];
     let killer=names[this.lastHit]||'AN UNKNOWN THREAT';
     if(this.lastHitElite)killer='AN ELITE '+killer.replace(/^(A|AN|THE) /,'');
@@ -2721,7 +2883,7 @@ const Game = {
       this._victory();
       return;
     }
-    this.corpses.push(new Corpse(e.x,e.y,e.type,e.elite));
+    if(!e.noCorpse)this.corpses.push(new Corpse(e.x,e.y,e.type,e.elite));
     this.particles.emit(e.x+8,e.y+8,15,C.COLORS.honey,{speed:4,life:25,sz:2,up:2});
     // A robber killed mid-heist drops the stolen honey — guaranteed
     if(e.carrying){

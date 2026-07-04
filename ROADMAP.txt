@@ -64,8 +64,13 @@ PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
          (tracks queen first half, then locks = dodge window), swooping
          silhouette, snatches up to 2 orbit drones or hits a lone queen.
          birdCry sound, 8-16s cooldown between dives.
-[ ] 2.3  New enemy: Zombie Fly (Apocephalus) — infects a corpse; if you don't
+[x] 2.3  New enemy: Zombie Fly (Apocephalus) — infects a corpse; if you don't
          use the corpse in time it reanimates as a hostile drone.
+         DONE 2026-07-04: ZombieFly seeks corpses, burrows in (8s timer
+         with green pulse + draining time bar); breeding cures it; expiry
+         spawns a lurching Zombie drone (glowing eyes, hunts the queen,
+         leaves no corpse; elite corpse -> elite zombie). Spawned in Brood
+         Chamber, Larva Pits (x2), Forgotten Brood. New reanimate sound.
 [x] 2.4  Proper boss: Hornet Queen in the Wasp Nest chamber (room 5,0 is
          already "boss-style" but has no boss). Multi-phase: spawns wasp
          adds, charge attack, enrage below 30% HP. Victory = win condition
@@ -199,5 +204,10 @@ PROGRESS LOG
             drones with popup, queen hit when alone, death cause "SLAIN BY
             A BEE-EATER BIRD IN HIVE ENTRANCE", no console errors.
             Next up: 2.3 Zombie Fly, 2.6 pickups, or 3.6 balance pass.
+2026-07-04  Done: 2.3 Zombie Fly. Verified in-browser: seek -> infect ->
+            reanimate -> zombie chases queen -> no corpse on kill; breeding
+            an infected corpse cures it (no zombie). No console errors.
+            Phase 2 remaining: 2.6 pickups, 2.7 new rooms, 2.8 jelly
+            spending. Then 3.6 balance pass is overdue.
 
 ================================================================================

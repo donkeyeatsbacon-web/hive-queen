@@ -165,8 +165,13 @@ PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
 --------------------------------------------------------------------------------
 PHASE 4 — UX & ACCESSIBILITY
 --------------------------------------------------------------------------------
-[ ] 4.1  Tutorial: first-run guided prompts (move, sting, harvest, breed)
+[x] 4.1  Tutorial: first-run guided prompts (move, sting, harvest, breed)
          instead of relying on the title-screen text wall.
+         DONE 2026-07-05: 6-step contextual banner (move -> sting ->
+         harvest -> first kill -> confirmed breed -> keys recap), each
+         advancing on the real action, progress dots, one-time via
+         localStorage flag, fresh runs only. Caste line added to the
+         title help wall (which stays as reference).
 [ ] 4.2  Minimap improvements: show resource tiles and enemy blips in
          current room, mark visited/unvisited rooms.
 [ ] 4.3  Stat screen: a tab in the ESC menu showing all current multipliers,
@@ -298,5 +303,12 @@ PROGRESS LOG
             Remaining: 3.2 construction, 3.3 pheromones, close out 3.6
             with human playtest; Phase 4 UX (4.1 tutorial next best);
             Phase 5 tech (5.3 frame-rate independence worth checking).
+2026-07-05  Done: 4.1 first-run tutorial. Verified in-browser: all six
+            steps advance on their real triggers, banner renders at every
+            step, completion sets the one-time flag ("THE HIVE IS YOURS,
+            MY QUEEN"), continues and repeat runs skip it. Flag reset so
+            the user's first real run gets the tutorial.
+            Remaining: 3.2 construction, 3.3 pheromones, 3.6 human
+            playtest, 4.2-4.7 UX, 5.3-5.6 tech.
 
 ================================================================================

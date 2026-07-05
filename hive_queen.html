@@ -65,6 +65,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest drones to upgrade a stat (+1% per drone) or regenerate new drones using your yield multiplier</div>
     <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
     <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
+    <div>&#x25BC; <span style="color:#cc9922">CASTES</span> — regenerated drones can hatch as soldiers, nurses, foragers or guards</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
     <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press Space to consume a drone and heal (or gain +1 max HP if full)</div>
@@ -778,6 +779,66 @@ const Difficulty = {
 };
 Difficulty.load();
 
+// ======================== TUTORIAL (first run only) ========================
+const Tutorial = {
+  active:false, step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false,
+  STEPS:[
+    'MOVE WITH ARROWS / WASD',
+    'PRESS X TO STING',
+    'STAND ON A GLOWING COMB · PRESS X TO HARVEST',
+    'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
+    'PRESS SPACE ON A CORPSE — BREED THE FALLEN',
+    'V: JELLY DRONE · C: JELLY SHELL · SEEK THE HEX PORTALS'
+  ],
+  start() {
+    try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
+    this.active=true; this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false;
+    this._lx=Game.queen.x; this._ly=Game.queen.y;
+  },
+  complete() {
+    this.active=false;
+    try { localStorage.setItem('hive_queen_tutorial_done','1') } catch(e) {}
+    Game.showPopup('THE HIVE IS YOURS, MY QUEEN');
+    Sfx.play('fanfare');
+  },
+  _advance() { this.step++; this.timer=0; Sfx.play('menuSel'); if(this.step>=this.STEPS.length) this.complete() },
+  update() {
+    if(!this.active) return;
+    const q=Game.queen, s=Game.stats||{};
+    switch(this.step) {
+      case 0:
+        this.moved+=Math.abs(q.x-this._lx)+Math.abs(q.y-this._ly);
+        this._lx=q.x; this._ly=q.y;
+        if(this.moved>=90) this._advance();
+        break;
+      case 1: if(q.attackTimer>0) this._advance(); break;
+      case 2: if((s.honey||0)>0||(s.jelly||0)>0) this._advance(); break;
+      case 3: if((s.kills||0)>0) this._advance(); break;
+      case 4: if(this.breedConfirmed) this._advance(); break;
+      case 5: if(++this.timer>360) this._advance(); break;
+    }
+  },
+  draw(c) {
+    if(!this.active) return;
+    const txt=this.STEPS[this.step];
+    const pulse=Math.sin(Game.gameFrame*0.08)*0.25+0.75;
+    c.save();
+    c.fillStyle='rgba(5,4,2,0.75)';
+    c.fillRect(C.VIEW_W/2-120,24,240,22);
+    c.strokeStyle='rgba(180,140,20,0.4)';c.lineWidth=1;
+    c.strokeRect(C.VIEW_W/2-120,24,240,22);
+    c.font='bold 7px monospace';c.textAlign='center';
+    c.fillStyle=`rgba(221,170,0,${pulse})`;
+    c.fillText(txt,C.VIEW_W/2,34);
+    // progress dots
+    for(let i=0;i<this.STEPS.length;i++){
+      c.fillStyle=i<this.step?'#8a6a28':i===this.step?`rgba(221,170,0,${pulse})`:'#3a3018';
+      c.fillRect(C.VIEW_W/2-18+i*6,40,3,3);
+    }
+    c.restore();
+  }
+};
+
 // ======================== DRONE STATS ========================
 const DroneStats = {
   droneHp: 1,      // drone hit points multiplier
@@ -907,6 +968,7 @@ const BreedMenu = {
     Bridge.vibrate(20);
     Sfx.play('breed');
     if (this.emergency) Sfx.play('hurt');
+    Tutorial.breedConfirmed=true;
     this.close();
   },
 
@@ -2943,6 +3005,9 @@ const Game = {
     // Bee-eater bird (open-air rooms)
     Bird.update();
 
+    // First-run tutorial
+    Tutorial.update();
+
     // === STINGER ATTACK ===
     const aliveDrones = this.drones.filter(d=>d.alive).length;
     const aliveCorpses = this.corpses.filter(c=>c.alive&&!c.breeding).length;
@@ -3447,6 +3512,9 @@ const Game = {
       c.fillStyle=boss.phase()===3?'#ff6655':'#ffcc88';
       c.fillText(boss.phase()===3?'HORNET QUEEN — ENRAGED':'HORNET QUEEN',C.VIEW_W/2,by+16);
     }
+
+    // Tutorial banner
+    Tutorial.draw(c);
     c.restore();
 
     // Breed menu overlay
@@ -3646,6 +3714,7 @@ function startGame(save){
   }
   Game.init();
   if(!save)for(let i=0;i<2*Lineage.lvl('brood');i++)Game.drones.push(new Drone(q));
+  if(!save)Tutorial.start();else Tutorial.active=false;
   if(save&&save.v===1){
     try{
       q.maxHp=save.maxHp;q.hp=Math.min(save.hp,save.maxHp);q.shield=save.shield||0;

@@ -682,6 +682,7 @@ const Spr = {
     const wo = Math.sin(d.frame*0.6);
     const pulse = Math.sin(d.frame*0.1)*0.3+0.7;
     // Mechanical wings — small angular with energy glow
+    const CS = (typeof Drone!=='undefined'&&Drone.CASTES[d.caste])||{col:'#00ccff'};
     const wingA = d.state==='attack' ? `rgba(255,100,50,${0.35+pulse*0.15})` :
                   d.state==='burrow' ? `rgba(100,255,100,${0.35+pulse*0.15})` :
                   `rgba(80,180,255,${0.25+pulse*0.1})`;
@@ -691,14 +692,15 @@ const Spr = {
     c.fillStyle='#556'; c.fillRect(d.x-1, d.y+wo, 1, 1); c.fillRect(d.x+4, d.y+wo, 1, 1);
     // Metal body
     c.fillStyle='#667'; c.fillRect(d.x, d.y, 4, 3);
-    // Armor plate stripe
-    c.fillStyle = d.state==='attack' ? '#aa6600' : d.state==='burrow' ? '#66aa00' : '#8a7020';
+    // Armor plate stripe — caste colour when idle
+    c.fillStyle = d.state==='attack' ? '#aa6600' : d.state==='burrow' ? '#66aa00' : (d.caste&&d.caste!=='worker'?CS.col:'#8a7020');
     c.fillRect(d.x, d.y+1, 4, 1);
-    // LED indicator
+    // LED indicator — caste colour
     c.fillStyle = d.state==='attack' ? `rgba(255,80,30,${pulse})` :
-                  d.state==='burrow' ? `rgba(80,255,50,${pulse})` :
-                  `rgba(0,200,255,${pulse})`;
+                  d.state==='burrow' ? `rgba(80,255,50,${pulse})` : CS.col;
+    c.globalAlpha = d.state==='attack'||d.state==='burrow' ? 1 : pulse;
     c.fillRect(d.x+1, d.y, 2, 1);
+    c.globalAlpha = 1;
     // Tiny thruster glow
     c.fillStyle=`rgba(0,150,255,${0.15+Math.sin(d.frame*0.3)*0.1})`;
     c.fillRect(d.x+1, d.y+3, 2, 1);
@@ -730,6 +732,10 @@ const BreedMenu = {
   labels: ['REGENERATE','DRONE HP','DRONE ATK','DRONE DEF','DRONE SPD','QUEEN ATK','QUEEN DEF','YIELD'],
   icons: ['\u2742','\u2665','\u2694','\u26e8','\u26a1','\u2655','\u2656','\u2726'],
   colors: ['#4f4','#0f8','#f80','#08f','#ff0','#f84','#48f','#f0f'],
+  casteIdx: 0,
+  casteKeys: ['worker','soldier','nurse','forager','guard'],
+  casteLabels: ['WORKER','SOLDIER','NURSE','FORAGER','GUARD'],
+  casteDescs: ['balanced fighter','2x attack, +1 hp, won\'t be eaten','no attack \u2014 slowly heals the queen','no attack \u2014 gathers nearby resources','wide orbit shield, +1 hp'],
   inputCooldown: 0,
 
   open(corpse, maxDrones, isEmergency) {
@@ -757,8 +763,16 @@ const BreedMenu = {
     } else if (this.phase === 'count') {
       if (code==='ArrowLeft'||code==='KeyA') { this.count = Math.max(1, this.count - 1); Sfx.play('menuMove') }
       else if (code==='ArrowRight'||code==='KeyD') { this.count = Math.min(this.maxCount, this.count + 1); Sfx.play('menuMove') }
-      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') this.confirm();
+      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') {
+        if (this.stats[this.statIdx]==='regen') { this.phase='caste'; this.casteIdx=0; Sfx.play('menuSel') }
+        else this.confirm();
+      }
       else if (code==='Escape') { this.phase = 'stat'; Sfx.play('menuMove') }
+    } else if (this.phase === 'caste') {
+      if (code==='ArrowUp'||code==='KeyW') { this.casteIdx=(this.casteIdx-1+5)%5; Sfx.play('menuMove') }
+      else if (code==='ArrowDown'||code==='KeyS') { this.casteIdx=(this.casteIdx+1)%5; Sfx.play('menuMove') }
+      else if (code==='KeyX'||code==='KeyZ'||code==='Space'||code==='Enter') this.confirm();
+      else if (code==='Escape') { this.phase='count'; Sfx.play('menuMove') }
     }
   },
 
@@ -813,6 +827,7 @@ const BreedMenu = {
     this.corpse.breeding = true;
     this.corpse.infected = false;  // breeding purges the parasite
     this.corpse.dronesInside = returnCount;
+    this.corpse.casteOut = isRegen ? this.casteKeys[this.casteIdx] : 'worker';
     if (isRegen) {
       Game.particles.emit(this.corpse.x+8, this.corpse.y+10, 12, '#4f4', {speed:3,up:2,life:18,sz:2});
     } else {
@@ -935,7 +950,8 @@ const BreedMenu = {
         c.fillStyle = '#4f4';
         c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' drones') + '  \u2192  +' + out + ' new drones', W/2, py+82);
       } else {
-        const returnHalf = Math.floor(this.count / 2);
+        const pvMul = (this.corpse&&this.corpse.elite)?1.5:1;
+        const returnHalf = Math.floor(this.count * Math.min(0.9, DroneStats.count/2) * pvMul);
         const netLoss = this.count - returnHalf;
         c.fillStyle = '#889';
         c.fillText('SPEND: ' + this.count + '  |  ' + returnHalf + ' return  |  NET COST: ' + netLoss, W/2, py+82);
@@ -951,7 +967,35 @@ const BreedMenu = {
       }
 
       c.fillStyle = '#556';
-      c.fillText('\u2190\u2192 ADJUST    X/SPACE CONFIRM    ESC BACK', W/2, py + ph - 8);
+      c.fillText('\u2190\u2192 ADJUST    X/SPACE ' + (this.stats[this.statIdx]==='regen'?'NEXT':'CONFIRM') + '    ESC BACK', W/2, py + ph - 8);
+    } else if (this.phase === 'caste') {
+      c.fillStyle = '#4f4';
+      c.fillText('CHOOSE CASTE', W/2, py+14);
+      c.fillStyle = '#887744';
+      c.font = '7px monospace';
+      c.fillText('breeding ' + Math.round(this.count * DroneStats.count * ((this.corpse&&this.corpse.elite)?1.5:1)) + ' drones as...', W/2, py+24);
+      for (let i = 0; i < 5; i++) {
+        const sy = py + 38 + i * 22;
+        const sel = i === this.casteIdx;
+        const col = Drone.CASTES[this.casteKeys[i]].col;
+        if (sel) {
+          c.fillStyle = 'rgba(0,180,255,0.1)';
+          c.fillRect(px + 8, sy - 7, pw - 16, 21);
+          c.strokeStyle = col; c.lineWidth = 0.5;
+          c.strokeRect(px + 8, sy - 7, pw - 16, 21);
+        }
+        c.textAlign = 'left';
+        c.font = sel ? 'bold 8px monospace' : '7px monospace';
+        c.fillStyle = sel ? col : '#665533';
+        c.fillText(this.casteLabels[i], px + 16, sy);
+        c.font = '6px monospace';
+        c.fillStyle = sel ? '#998866' : '#554433';
+        c.fillText(this.casteDescs[i], px + 16, sy + 9);
+        c.textAlign = 'center';
+      }
+      c.fillStyle = '#556';
+      c.font = '7px monospace';
+      c.fillText('\u2191\u2193 SELECT    X/SPACE BREED    ESC BACK', W/2, py + ph - 8);
     }
 
     // Pulsing hex decorations
@@ -968,18 +1012,22 @@ const BreedMenu = {
 // ======================== ENTITIES ========================
 
 class Drone {
-  constructor(owner) {
+  constructor(owner, caste) {
     this.owner = owner; this.x = owner.x+7; this.y = owner.y+7;
-    this.alive = true; this.hp = Math.max(1, Math.round(DroneStats.droneHp));
+    this.caste = caste || 'worker';
+    const CS = Drone.CASTES[this.caste] || Drone.CASTES.worker;
+    this.alive = true; this.hp = Math.max(1, Math.round(DroneStats.droneHp)) + CS.hpBonus;
     this.angle = Math.random()*Math.PI*2;
-    this.dist = 10+Math.random()*18;
+    this.dist = (10+Math.random()*18) * CS.orbitMul;
     this.speed = 0.025+Math.random()*0.02;
     this.frame = Math.random()*60|0;
-    this.attackTarget = null; this.burrowTarget = null;
+    this.attackTarget = null; this.burrowTarget = null; this.forageTarget = null;
+    this.forageCd = 0;
     this.state = 'orbit';
   }
   update(enemies, corpses) {
     if (!this.alive) return; this.frame++;
+    const CS = Drone.CASTES[this.caste] || Drone.CASTES.worker;
     if (this.state==='burrow' && this.burrowTarget) {
       const dx=this.burrowTarget.x+8-this.x, dy=this.burrowTarget.y+8-this.y;
       const d=Math.hypot(dx,dy);
@@ -1000,9 +1048,46 @@ class Drone {
       }
       return;
     }
-    // Look for nearby enemies
-    const CMD=65;
-    if (!this.attackTarget) {
+    // Foragers gather resources near the queen instead of fighting
+    if (this.caste==='forager') {
+      if (this.forageCd>0) this.forageCd--;
+      if (this.state==='forage' && this.forageTarget) {
+        const t=this.forageTarget;
+        const room=Game.world.rooms[Game.world.curKey];
+        if (!room || room.tiles[t.ty][t.tx]!==t.tile) { this.forageTarget=null; this.state='orbit' }
+        else {
+          const px=t.tx*C.TILE+8, py=t.ty*C.TILE+8;
+          const dx=px-this.x, dy=py-this.y, d=Math.hypot(dx,dy);
+          if (d>3) { const sm=DroneStats.droneSpd; this.x+=dx/d*2*sm; this.y+=dy/d*2*sm }
+          else {
+            room.tiles[t.ty][t.tx]=0;
+            if (t.tile===4) { Game.honey=Math.min(Game.honey+8,Game.maxHoney); if(Game.stats)Game.stats.honey+=8; Game.addFloat(px,py-4,'+8','#fc4') }
+            else { Game.royalJelly+=2; if(Game.stats)Game.stats.jelly+=2; Game.addFloat(px,py-4,'+2','#b6f') }
+            Game.particles.emit(px,py,8,t.tile===4?'#ffcc44':'#bb66ff',{speed:2,up:1,life:15,sz:2});
+            this.forageTarget=null; this.state='orbit'; this.forageCd=180;
+          }
+          return;
+        }
+      }
+      if (this.state==='orbit' && this.forageCd<=0 && this.frame%30===0) {
+        // Scan for a resource tile near the queen
+        const room=Game.world.rooms[Game.world.curKey];
+        if (room) {
+          const qtx=((this.owner.x+7)/C.TILE)|0, qty=((this.owner.y+7)/C.TILE)|0;
+          const rW=room.rw||C.ROOM_W, rH=room.rh||C.ROOM_H;
+          let best=null,bd=1e9;
+          for(let ty=Math.max(0,qty-8);ty<=Math.min(rH-1,qty+8);ty++)
+            for(let tx=Math.max(0,qtx-8);tx<=Math.min(rW-1,qtx+8);tx++){
+              const t=room.tiles[ty][tx];
+              if(t===4||t===9){const dd=Math.hypot(tx-qtx,ty-qty);if(dd<bd){bd=dd;best={tx,ty,tile:t}}}
+            }
+          if (best) { this.forageTarget=best; this.state='forage'; return }
+        }
+      }
+    }
+    // Look for nearby enemies (fighting castes only)
+    if (CS.fights && !this.attackTarget) {
+      const CMD=CS.range;
       let best=Infinity;
       enemies.forEach(e => { if (!e.alive) return;
         const dq=Math.hypot(e.x+8-this.owner.x-7,e.y+8-this.owner.y-7);
@@ -1024,6 +1109,14 @@ class Drone {
   }
   getBounds() { return {x:this.x-2,y:this.y-2,w:4,h:4} }
 }
+// Caste table: fights = enters attack state; range = engage distance from queen
+Drone.CASTES = {
+  worker:  {col:'#00ccff', hpBonus:0, atkMul:1, orbitMul:1,   fights:true,  range:65},
+  soldier: {col:'#ff4433', hpBonus:1, atkMul:2, orbitMul:1,   fights:true,  range:80},
+  nurse:   {col:'#44ff88', hpBonus:0, atkMul:0, orbitMul:0.7, fights:false, range:0},
+  forager: {col:'#ffcc44', hpBonus:0, atkMul:0, orbitMul:1,   fights:false, range:0},
+  guard:   {col:'#5588ff', hpBonus:1, atkMul:1, orbitMul:1.8, fights:true,  range:95}
+};
 
 class Corpse {
   constructor(x,y,type,elite) {
@@ -2798,7 +2891,7 @@ const Game = {
       if(c.breeding&&c.breedTimer>240&&c.alive) {
         const spawned=Math.min(c.dronesInside,C.DRONE_CAP-this.drones.length);
         for(let i=0;i<spawned;i++){
-          const nd=new Drone(q);nd.x=c.x+8+(Math.random()-0.5)*12;nd.y=c.y+8+(Math.random()-0.5)*8;
+          const nd=new Drone(q,c.casteOut);nd.x=c.x+8+(Math.random()-0.5)*12;nd.y=c.y+8+(Math.random()-0.5)*8;
           this.drones.push(nd);
         }
         if(this.stats)this.stats.bred+=Math.max(0,spawned);
@@ -2816,7 +2909,8 @@ const Game = {
       this.drones.forEach(d => {
         if(!d.alive||d.state!=='attack') return;
         if(Phys.overlap(d.getBounds(),e.getBounds())) {
-          const droneDmg = Math.max(1, Math.round(DroneStats.droneAtk));
+          const casteMul = (Drone.CASTES[d.caste]||{atkMul:1}).atkMul || 1;
+          const droneDmg = Math.max(1, Math.round(DroneStats.droneAtk * casteMul));
           d.takeDamage(1);
           if(e.hit(droneDmg)){
             e.aggro=true;
@@ -2879,9 +2973,10 @@ const Game = {
       });
     }
 
-    // Consume drone to heal (Space, only if no corpse was seeded)
+    // Consume drone to heal (Space, only if no corpse was seeded) — soldiers refuse
     if(Input.interact()&&this.drones.length>0&&!BreedMenu.active) {
-      const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit');
+      const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit'&&d.caste!=='soldier');
+      if(idx<0&&this.drones.some(d=>d.alive&&d.state==='orbit'))this.showPopup('SOLDIERS REFUSE TO BE EATEN');
       if(idx>=0) {
         const d=this.drones[idx];
         this.particles.emit(d.x,d.y,4,'#0af',{speed:2,up:1,life:12,sz:2});
@@ -2897,6 +2992,14 @@ const Game = {
     const alive=this.drones.filter(d=>d.alive).length;
     if(alive>=30&&this.gameFrame%120===0&&q.hp<q.maxHp) {
       q.hp++;this.particles.emit(q.x+7,q.y+7,3,'#0cf',{speed:1,up:2,life:10,sz:1});
+    }
+
+    // Nurses tend the queen — more nurses, faster healing
+    const nurses=this.drones.filter(d=>d.alive&&d.caste==='nurse').length;
+    if(nurses>0&&q.hp<q.maxHp&&this.gameFrame%Math.max(180,720-nurses*60)===0){
+      q.hp++;
+      this.addFloat(q.x+7,q.y-4,'+1','#4f8');
+      this.particles.emit(q.x+7,q.y+7,5,'#44ff88',{speed:1.5,up:1.5,life:14,sz:1});
     }
 
     // Royal jelly → drone regeneration (V key, one drone per drop)
@@ -2981,7 +3084,7 @@ const Game = {
       hp:q.hp, maxHp:q.maxHp, x:q.x, y:q.y, shield:q.shield||0,
       honey:this.honey, maxHoney:this.maxHoney, royalJelly:this.royalJelly,
       level:this.level, xp:this.xp, xpNext:this.xpNext,
-      drones:this.drones.filter(d=>d.alive).length,
+      drones:(()=>{const t={};this.drones.filter(d=>d.alive).forEach(d=>{t[d.caste||'worker']=(t[d.caste||'worker']||0)+1});return t})(),
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
       run:this.stats, bossDefeated:!!this.bossDefeated,
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
@@ -3396,8 +3499,16 @@ function startGame(save){
       const st=save.stats||{};
       for(const k in st)if(typeof DroneStats[k]==='number'&&typeof st[k]==='number')DroneStats[k]=st[k];
       Game.drones=[];
-      const n=Math.max(0,Math.min(save.drones|0,C.DRONE_CAP));
-      for(let i=0;i<n;i++)Game.drones.push(new Drone(q));
+      if(typeof save.drones==='number'){  // old save format: plain count of workers
+        const n=Math.max(0,Math.min(save.drones|0,C.DRONE_CAP));
+        for(let i=0;i<n;i++)Game.drones.push(new Drone(q));
+      } else if(save.drones){
+        for(const ck in save.drones){
+          const cn=Math.max(0,save.drones[ck]|0);
+          for(let i=0;i<cn&&Game.drones.length<C.DRONE_CAP;i++)
+            Game.drones.push(new Drone(q,Drone.CASTES[ck]?ck:'worker'));
+        }
+      }
       q.visited=new Set(save.visited&&save.visited.length?save.visited:['0,0']);
       if(save.run)Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0,...save.run};
       Game.bossDefeated=!!save.bossDefeated;

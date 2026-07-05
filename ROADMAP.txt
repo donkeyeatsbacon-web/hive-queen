@@ -127,9 +127,14 @@ PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
 [ ] 3.2  Hive construction: spend honey to build wax walls (block ground
          enemies), guard posts (stationary sting turret), or resource
          caps (protect a tile from raiding for one wave).
-[ ] 3.3  Pheromone commands: a key to toggle swarm stance —
+[x] 3.3  Pheromone commands: a key to toggle swarm stance —
          DEFEND (tight orbit), HUNT (aggressively chase enemies),
          HARVEST (drones collect resources).
+         DONE 2026-07-05: Tab cycles DEFEND (0.8x orbit, normal engage) /
+         HUNT (1.15x orbit, 2.5x engage range) / HARVEST (0.5x engage,
+         every non-nurse drone gathers; true foragers still ~2x faster).
+         Stance shown in the HUD bar, persisted in the save, popup +
+         sound on switch. Title help line added.
 [x] 3.4  Meta-progression between runs: earned "Royal Lineage" points
          spent on permanent starting bonuses (start with +2 drones,
          +10% yield, etc.). Needs 1.4 (save system) first.
@@ -310,5 +315,13 @@ PROGRESS LOG
             the user's first real run gets the tutorial.
             Remaining: 3.2 construction, 3.3 pheromones, 3.6 human
             playtest, 4.2-4.7 UX, 5.3-5.6 tech.
+2026-07-05  Done: 3.3 pheromone stances. Verified in-browser: Tab cycle +
+            wrap, HUNT engages enemies DEFEND ignores, HARVEST puts plain
+            workers to gathering (3 tiles, +24 honey) while DEFEND
+            consumes nothing, stance survives save/continue. (Test note:
+            first "failure" was a cap-blind assertion — honey was at max,
+            so gains were invisible; mechanic was fine.)
+            Remaining: 3.2 construction, 3.6 human playtest, 4.2-4.7 UX,
+            5.3-5.6 tech. Phase 3 now complete except 3.2 + 3.6 playtest.
 
 ================================================================================

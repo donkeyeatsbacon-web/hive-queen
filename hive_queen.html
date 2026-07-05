@@ -66,6 +66,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
     <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
     <div>&#x25BC; <span style="color:#cc9922">CASTES</span> — regenerated drones can hatch as soldiers, nurses, foragers or guards</div>
+    <div>&#x25BC; <span style="color:#cc9922">PHEROMONES</span> — press Tab to switch swarm stance: DEFEND / HUNT / HARVEST</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
     <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press Space to consume a drone and heal (or gain +1 max HP if full)</div>
@@ -839,6 +840,14 @@ const Tutorial = {
   }
 };
 
+// ======================== PHEROMONE STANCES ========================
+// Tab cycles the swarm's posture. Nurses ignore stances entirely.
+const STANCES = {
+  defend:  {label:'DEFEND',  desc:'the swarm shields the queen',            orbitMul:0.8,  rangeMul:1},
+  hunt:    {label:'HUNT',    desc:'the swarm ranges far and strikes first', orbitMul:1.15, rangeMul:2.5},
+  harvest: {label:'HARVEST', desc:'the swarm gathers what it can',          orbitMul:1,    rangeMul:0.5, gather:true}
+};
+
 // ======================== DRONE STATS ========================
 const DroneStats = {
   droneHp: 1,      // drone hit points multiplier
@@ -1181,8 +1190,10 @@ class Drone {
       }
       return;
     }
-    // Foragers gather resources near the queen instead of fighting
-    if (this.caste==='forager') {
+    const stance = STANCES[Game.stance] || STANCES.defend;
+    // Foragers gather always; in HARVEST stance the rest of the swarm pitches in (nurses never)
+    const gatherer = this.caste==='forager' || (stance.gather && this.caste!=='nurse');
+    if (gatherer) {
       if (this.forageCd>0) this.forageCd--;
       if (this.state==='forage' && this.forageTarget) {
         const t=this.forageTarget;
@@ -1197,7 +1208,8 @@ class Drone {
             if (t.tile===4) { Game.honey=Math.min(Game.honey+8,Game.maxHoney); if(Game.stats)Game.stats.honey+=8; Game.addFloat(px,py-4,'+8','#fc4') }
             else { Game.royalJelly+=2; if(Game.stats)Game.stats.jelly+=2; Game.addFloat(px,py-4,'+2','#b6f') }
             Game.particles.emit(px,py,8,t.tile===4?'#ffcc44':'#bb66ff',{speed:2,up:1,life:15,sz:2});
-            this.forageTarget=null; this.state='orbit'; this.forageCd=180;
+            this.forageTarget=null; this.state='orbit';
+            this.forageCd = this.caste==='forager' ? 180 : 320;  // true foragers are quickest
           }
           return;
         }
@@ -1218,9 +1230,9 @@ class Drone {
         }
       }
     }
-    // Look for nearby enemies (fighting castes only)
+    // Look for nearby enemies (fighting castes only; stance scales the leash)
     if (CS.fights && !this.attackTarget) {
-      const CMD=CS.range;
+      const CMD=CS.range*stance.rangeMul;
       let best=Infinity;
       enemies.forEach(e => { if (!e.alive) return;
         const dq=Math.hypot(e.x+8-this.owner.x-7,e.y+8-this.owner.y-7);
@@ -1230,8 +1242,9 @@ class Drone {
     }
     // Orbit
     this.angle+=this.speed;
-    const tx=this.owner.x+7+Math.cos(this.angle)*this.dist;
-    const ty=this.owner.y+7+Math.sin(this.angle)*this.dist;
+    const od=this.dist*stance.orbitMul;
+    const tx=this.owner.x+7+Math.cos(this.angle)*od;
+    const ty=this.owner.y+7+Math.sin(this.angle)*od;
     this.x+=(tx-this.x)*0.1; this.y+=(ty-this.y)*0.1;
   }
   takeDamage(dmg) {
@@ -3169,6 +3182,16 @@ const Game = {
       this.showPopup('SWARM AT CAPACITY');
     }
 
+    // Pheromone stance (Tab): DEFEND → HUNT → HARVEST
+    if(Input.pressed('Tab')&&!BreedMenu.active){
+      const order=['defend','hunt','harvest'];
+      this.stance=order[(order.indexOf(this.stance)+1)%3];
+      const st=STANCES[this.stance];
+      this.showPopup('PHEROMONE: '+st.label+' — '+st.desc);
+      this.particles.emit(q.x+7,q.y+7,10,'#ffaa00',{speed:2,up:1,life:15,sz:1});
+      Sfx.play('menuSel');Bridge.vibrate(15);
+    }
+
     // Jelly Shell (C): 3 royal jelly buys a shell that absorbs the next 2 hits
     if(Input.pressed('KeyC')&&!BreedMenu.active) {
       if(q.shield>0) this.showPopup('SHELL ALREADY ACTIVE ('+q.shield+' HITS)');
@@ -3246,7 +3269,7 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:(()=>{const t={};this.drones.filter(d=>d.alive).forEach(d=>{t[d.caste||'worker']=(t[d.caste||'worker']||0)+1});return t})(),
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
-      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode,
+      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance,
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
@@ -3371,7 +3394,8 @@ const Game = {
     // Enemy count bar
     const aliveEn = Game.enemies.filter(e=>e.alive).length;
     let waveText = aliveEn > 0 ? aliveEn + ' INVADERS REMAIN' : 'ROOM CLEAR';
-    document.getElementById('waveBar').textContent=(statText?'DRONES: '+statText+'  ':'') + waveText;
+    const stLabel=(STANCES[this.stance]||STANCES.defend).label;
+    document.getElementById('waveBar').textContent='['+stLabel+']  '+(statText?'DRONES: '+statText+'  ':'') + waveText;
 
     // Popup
     if(this.popupTimer>0){
@@ -3705,6 +3729,7 @@ function startGame(save){
   Game.lastHit=null;
   Game.floats=[];Game.hitStop=0;
   Game.bossDefeated=false;
+  Game.stance='defend';
   // Royal Lineage bonuses apply to fresh runs (continues restore their own state)
   if(!save){
     DroneStats.count += 0.05*Lineage.lvl('yield');
@@ -3737,6 +3762,7 @@ function startGame(save){
       if(save.run)Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0,...save.run};
       Game.bossDefeated=!!save.bossDefeated;
       if(save.diff&&Difficulty.DEFS[save.diff])Difficulty.set(save.diff);
+      if(save.stance&&STANCES[save.stance])Game.stance=save.stance;
       if(save.room&&Game.world.rooms[save.room]){
         Game.world.loadRoom(save.room);
         q.x=save.x;q.y=save.y;

@@ -25,11 +25,14 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
 #titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
 #titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
-#escMenu,#gameOver,#victory{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
-#escMenu.visible,#gameOver.visible,#victory.visible{display:flex}
-#escMenu .menu-title,#gameOver .menu-title,#victory .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
-#escMenu .menu-item,#gameOver .menu-item,#victory .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
-#escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
+#escMenu,#gameOver,#victory,#lineage{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible{display:flex}
+#escMenu .menu-title,#gameOver .menu-title,#victory .menu-title,#lineage .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
+#escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
+#escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
+#lineage{background:rgba(8,4,12,0.93);z-index:320}
+#lineage .menu-item{font-size:9px;padding:6px 24px}
+#lineage .menu-item .lgdesc{display:block;font-size:8px;color:#665544;margin-top:2px}
 #gameOver{background:rgba(10,3,2,0.93);z-index:310}
 #victory{background:rgba(8,6,1,0.93);z-index:310}
 #deathCause{color:#cc4433;font-size:10px;letter-spacing:2px;margin-bottom:18px}
@@ -44,6 +47,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div class="subtitle">DEFEND THE COLONY</div>
   <div class="start-btn" id="startBtn">ENTER THE HIVE</div>
   <div class="start-btn" id="continueBtn" style="display:none;margin-top:10px;font-size:11px;padding:8px 30px">CONTINUE</div>
+  <div class="start-btn" id="lineageBtn" style="margin-top:10px;font-size:11px;padding:8px 30px;color:#cc88ff;border-color:rgba(160,100,220,0.4)">✦ ROYAL LINEAGE — <span id="lpCount">0</span></div>
   <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
     <div style="color:#998844"><span style="color:#ddaa00">MOVE</span> &nbsp; Arrows / WASD &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
@@ -96,6 +100,13 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div id="vicSub">THE HORNET QUEEN IS SLAIN</div>
   <div id="vicStats"></div>
   <div id="vicItems"></div>
+</div>
+
+<div id="lineage">
+  <div class="menu-title" style="color:#cc88ff">✦ ROYAL LINEAGE</div>
+  <div id="lgPoints" style="color:#998866;font-size:10px;letter-spacing:2px;margin-bottom:16px"></div>
+  <div id="lgItems"></div>
+  <div style="color:#556;font-size:8px;letter-spacing:2px;margin-top:16px">↑↓ SELECT &nbsp; SPACE BUY &nbsp; ESC CLOSE</div>
 </div>
 
 <script>
@@ -706,6 +717,38 @@ const Spr = {
     c.fillRect(d.x+1, d.y+3, 2, 1);
   }
 };
+
+// ======================== ROYAL LINEAGE (meta-progression) ========================
+// Persistent across runs — its own storage key, untouched by Bridge.clear().
+const Lineage = {
+  data: {points:0, up:{}},
+  DEFS: [
+    {key:'brood', label:'ROYAL BROOD',   desc:'+2 starting drones',        max:5, costs:[5,8,12,17,23]},
+    {key:'yield', label:'FERTILE LINE',  desc:'+5% starting yield',        max:4, costs:[6,10,15,21]},
+    {key:'hp',    label:'THICK CARAPACE',desc:'+1 starting max HP',        max:3, costs:[8,14,22]},
+    {key:'venom', label:'POTENT VENOM',  desc:'+10% starting queen ATK',   max:3, costs:[6,11,18]},
+    {key:'jelly', label:'JELLY AFFINITY',desc:'+2 starting royal jelly',   max:3, costs:[4,7,11]}
+  ],
+  load() { try { const d=JSON.parse(localStorage.getItem('hive_queen_lineage')); if(d&&typeof d.points==='number')this.data=d } catch(e) {} },
+  save() { try { localStorage.setItem('hive_queen_lineage', JSON.stringify(this.data)) } catch(e) {} },
+  lvl(k) { return this.data.up[k]||0 },
+  award(n) { this.data.points+=n; this.save() },
+  // Points for a finished run: kills, levels, exploration, and a big victory bonus
+  runPoints(victory) {
+    const s=Game.stats||{kills:0};
+    const rooms=Game.queen.visited?Game.queen.visited.size:1;
+    return Math.max(1, Math.floor(s.kills/5) + (Game.level-1)*2 + (rooms-1) + (victory?15:0));
+  },
+  buy(i) {
+    const d=this.DEFS[i], l=this.lvl(d.key);
+    if(l>=d.max) return false;
+    const c=d.costs[l];
+    if(this.data.points<c) return false;
+    this.data.points-=c; this.data.up[d.key]=l+1; this.save();
+    return true;
+  }
+};
+Lineage.load();
 
 // ======================== DRONE STATS ========================
 const DroneStats = {
@@ -2988,15 +3031,15 @@ const Game = {
       }
     }
 
-    // Auto-heal at 30+ drones
+    // Auto-heal at 30+ drones (never revives a queen already at 0 this frame)
     const alive=this.drones.filter(d=>d.alive).length;
-    if(alive>=30&&this.gameFrame%120===0&&q.hp<q.maxHp) {
+    if(alive>=30&&this.gameFrame%120===0&&q.hp>0&&q.hp<q.maxHp) {
       q.hp++;this.particles.emit(q.x+7,q.y+7,3,'#0cf',{speed:1,up:2,life:10,sz:1});
     }
 
     // Nurses tend the queen — more nurses, faster healing
     const nurses=this.drones.filter(d=>d.alive&&d.caste==='nurse').length;
-    if(nurses>0&&q.hp<q.maxHp&&this.gameFrame%Math.max(180,720-nurses*60)===0){
+    if(nurses>0&&q.hp>0&&q.hp<q.maxHp&&this.gameFrame%Math.max(180,720-nurses*60)===0){
       q.hp++;
       this.addFloat(q.x+7,q.y-4,'+1','#4f8');
       this.particles.emit(q.x+7,q.y+7,5,'#44ff88',{speed:1.5,up:1.5,life:14,sz:1});
@@ -3136,7 +3179,10 @@ const Game = {
     let killer=names[this.lastHit]||'AN UNKNOWN THREAT';
     if(this.lastHitElite)killer='AN ELITE '+killer.replace(/^(A|AN|THE) /,'');
     document.getElementById('deathCause').textContent='SLAIN BY '+killer+' IN '+(room&&room.name?room.name.toUpperCase():'THE HIVE');
-    document.getElementById('goStats').innerHTML=this._recapHTML();
+    const lp=Lineage.runPoints(false);
+    Lineage.award(lp);
+    document.getElementById('goStats').innerHTML=this._recapHTML()+
+      '<br><span style="color:#cc66ff">✦ ROYAL LINEAGE +'+lp+' ('+Lineage.data.points+' total)</span>';
     openGo();
   },
 
@@ -3146,7 +3192,10 @@ const Game = {
     this.bossDefeated=true;
     this._saveGame();  // victory is worth keeping
     Sfx.play('fanfare');
-    document.getElementById('vicStats').innerHTML=this._recapHTML();
+    const lp=Lineage.runPoints(true);
+    Lineage.award(lp);
+    document.getElementById('vicStats').innerHTML=this._recapHTML()+
+      '<br><span style="color:#cc66ff">✦ ROYAL LINEAGE +'+lp+' ('+Lineage.data.points+' total)</span>';
     openVic();
   },
 
@@ -3471,11 +3520,46 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Space'||e.code==='Enter'||e.code==='KeyX'){Sfx.play('menuSel');VIC_ITEMS[vicIdx].fn()}
 },true);
 
+// ======================== ROYAL LINEAGE PANEL ========================
+let lgOpen=false, lgIdx=0;
+function openLg(){lgOpen=true;lgIdx=0;renderLg();document.getElementById('lineage').classList.add('visible');Sfx.play('menuOpen')}
+function closeLg(){lgOpen=false;document.getElementById('lineage').classList.remove('visible');refreshContinueBtn();Sfx.play('menuClose')}
+function renderLg(){
+  document.getElementById('lgPoints').textContent='POINTS: '+Lineage.data.points+'  —  earned by slaying, exploring, and conquering';
+  const el=document.getElementById('lgItems');
+  let h='';
+  Lineage.DEFS.forEach((d,i)=>{
+    const l=Lineage.lvl(d.key), maxed=l>=d.max;
+    const cost=maxed?null:d.costs[l];
+    const afford=!maxed&&Lineage.data.points>=cost;
+    const pips='●'.repeat(l)+'○'.repeat(d.max-l);
+    const right=maxed?'MAX':'COST '+cost;
+    const col=maxed?'#886644':afford?'#cc88ff':'#554455';
+    h+=`<div class="menu-item${i===lgIdx?' sel':''}" id="lg${i}" style="color:${col}">${d.label} &nbsp;${pips}&nbsp; ${right}<span class="lgdesc">${d.desc} per level</span></div>`;
+  });
+  el.innerHTML=h;
+  Lineage.DEFS.forEach((d,i)=>{document.getElementById('lg'+i).onclick=()=>{lgIdx=i;lgBuy()}});
+}
+function lgBuy(){
+  if(Lineage.buy(lgIdx)){Sfx.play('breed');renderLg()}
+  else Sfx.play('menuMove');
+}
+window.addEventListener('keydown',e=>{
+  if(!lgOpen)return;
+  e.preventDefault();e.stopPropagation();
+  if(e.code==='ArrowUp'||e.code==='KeyW'){lgIdx=(lgIdx-1+Lineage.DEFS.length)%Lineage.DEFS.length;renderLg();Sfx.play('menuMove')}
+  if(e.code==='ArrowDown'||e.code==='KeyS'){lgIdx=(lgIdx+1)%Lineage.DEFS.length;renderLg();Sfx.play('menuMove')}
+  if(e.code==='Space'||e.code==='Enter'||e.code==='KeyX')lgBuy();
+  if(e.code==='Escape')closeLg();
+},true);
+
 // ======================== TITLE SCREEN ========================
 function refreshContinueBtn(){
   const s=Bridge.load();
   document.getElementById('continueBtn').style.display=(s&&s.v===1)?'':'none';
+  document.getElementById('lpCount').textContent=Lineage.data.points;
 }
+document.getElementById('lineageBtn').onclick=()=>{if(!Game.running)openLg()};
 function startGame(save){
   Sfx.play('fanfare');
   document.getElementById('titleScreen').style.display='none';
@@ -3490,7 +3574,15 @@ function startGame(save){
   Game.lastHit=null;
   Game.floats=[];Game.hitStop=0;
   Game.bossDefeated=false;
+  // Royal Lineage bonuses apply to fresh runs (continues restore their own state)
+  if(!save){
+    DroneStats.count += 0.05*Lineage.lvl('yield');
+    DroneStats.queenAtk += 0.10*Lineage.lvl('venom');
+    q.maxHp += Lineage.lvl('hp'); q.hp=q.maxHp;
+    Game.royalJelly += 2*Lineage.lvl('jelly');
+  }
   Game.init();
+  if(!save)for(let i=0;i<2*Lineage.lvl('brood');i++)Game.drones.push(new Drone(q));
   if(save&&save.v===1){
     try{
       q.maxHp=save.maxHp;q.hp=Math.min(save.hp,save.maxHp);q.shield=save.shield||0;

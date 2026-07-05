@@ -130,9 +130,17 @@ PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
 [ ] 3.3  Pheromone commands: a key to toggle swarm stance —
          DEFEND (tight orbit), HUNT (aggressively chase enemies),
          HARVEST (drones collect resources).
-[ ] 3.4  Meta-progression between runs: earned "Royal Lineage" points
+[x] 3.4  Meta-progression between runs: earned "Royal Lineage" points
          spent on permanent starting bonuses (start with +2 drones,
          +10% yield, etc.). Needs 1.4 (save system) first.
+         DONE 2026-07-05: LP awarded on death AND victory (kills/5 +
+         2/level + rooms explored + 15 victory bonus, min 1), stored in
+         own localStorage key so death doesn't wipe it. Title-screen
+         shop: ROYAL BROOD +2 drones (5 lv), FERTILE LINE +5% yield (4),
+         THICK CARAPACE +1 max HP (3), POTENT VENOM +10% queen ATK (3),
+         JELLY AFFINITY +2 jelly (3). Fresh runs only — continues don't
+         double-apply. Also fixed: heal ticks could revive the queen on
+         her death frame (heals now require hp > 0).
 [ ] 3.5  Difficulty modes on title screen: Worker (easy), Queen (normal),
          Empress (hard — more enemies, half corpse duration).
 [~] 3.6  Balance pass: the half-drones-return upgrade cost is punishing
@@ -269,5 +277,12 @@ PROGRESS LOG
             Next: 3.4 meta-progression, 3.5 difficulty modes, or 4.1
             tutorial. Title-screen help doesn't mention castes yet —
             fold into 4.1.
+2026-07-05  Done: 3.4 Royal Lineage. Verified in-browser: LP math on
+            death, shop buy/reject/persist, +2 drones & all five bonuses
+            on fresh runs, no double-apply on continue, lineage survives
+            death + reload. Fixed heal-tick death-frame revive bug.
+            Test lineage data wiped — user starts at 0 points.
+            Next: 3.5 difficulty modes, 4.1 tutorial, or 3.2/3.3
+            (construction / pheromone stances).
 
 ================================================================================

@@ -31,6 +31,8 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
 #escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage{background:rgba(8,4,12,0.93);z-index:320}
+.diff-btn{padding:6px 14px;font-size:9px;color:#776633;border:1px solid rgba(120,90,20,0.3);cursor:pointer;letter-spacing:2px;transition:all 0.15s}
+.diff-btn.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage .menu-item{font-size:9px;padding:6px 24px}
 #lineage .menu-item .lgdesc{display:block;font-size:8px;color:#665544;margin-top:2px}
 #gameOver{background:rgba(10,3,2,0.93);z-index:310}
@@ -48,6 +50,12 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div class="start-btn" id="startBtn">ENTER THE HIVE</div>
   <div class="start-btn" id="continueBtn" style="display:none;margin-top:10px;font-size:11px;padding:8px 30px">CONTINUE</div>
   <div class="start-btn" id="lineageBtn" style="margin-top:10px;font-size:11px;padding:8px 30px;color:#cc88ff;border-color:rgba(160,100,220,0.4)">✦ ROYAL LINEAGE — <span id="lpCount">0</span></div>
+  <div style="margin-top:14px;display:flex;gap:8px">
+    <div class="diff-btn" id="diff-worker">WORKER</div>
+    <div class="diff-btn sel" id="diff-queen">QUEEN</div>
+    <div class="diff-btn" id="diff-empress">EMPRESS</div>
+  </div>
+  <div id="diffDesc" style="font-size:8px;color:#665533;margin-top:6px;letter-spacing:1px"></div>
   <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
     <div style="color:#998844"><span style="color:#ddaa00">MOVE</span> &nbsp; Arrows / WASD &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
@@ -737,7 +745,8 @@ const Lineage = {
   runPoints(victory) {
     const s=Game.stats||{kills:0};
     const rooms=Game.queen.visited?Game.queen.visited.size:1;
-    return Math.max(1, Math.floor(s.kills/5) + (Game.level-1)*2 + (rooms-1) + (victory?15:0));
+    const base=Math.floor(s.kills/5) + (Game.level-1)*2 + (rooms-1) + (victory?15:0);
+    return Math.max(1, Math.round(base*Difficulty.get().lpMul));
   },
   buy(i) {
     const d=this.DEFS[i], l=this.lvl(d.key);
@@ -749,6 +758,25 @@ const Lineage = {
   }
 };
 Lineage.load();
+
+// ======================== DIFFICULTY ========================
+const Difficulty = {
+  mode: 'queen',
+  DEFS: {
+    worker:  {label:'WORKER',  desc:'gentle — death respawns the colony, corpses linger', corpseMul:1.5, extraEnemies:0, eliteChance:0.08, lpMul:1,   respawn:true},
+    queen:   {label:'QUEEN',   desc:'the true hive experience',                            corpseMul:1,   extraEnemies:0, eliteChance:0.10, lpMul:1,   respawn:false},
+    empress: {label:'EMPRESS', desc:'brutal — more invaders and elites, fleeting corpses. +50% lineage', corpseMul:0.5, extraEnemies:2, eliteChance:0.18, lpMul:1.5, respawn:false}
+  },
+  get() { return this.DEFS[this.mode] || this.DEFS.queen },
+  set(m) {
+    if(!this.DEFS[m]) return;
+    this.mode = m;
+    try { localStorage.setItem('hive_queen_difficulty', m) } catch(e) {}
+    if (typeof refreshDiffUI === 'function') refreshDiffUI();
+  },
+  load() { try { const m = localStorage.getItem('hive_queen_difficulty'); if (m && this.DEFS[m]) this.mode = m } catch(e) {} }
+};
+Difficulty.load();
 
 // ======================== DRONE STATS ========================
 const DroneStats = {
@@ -1163,7 +1191,8 @@ Drone.CASTES = {
 
 class Corpse {
   constructor(x,y,type,elite) {
-    this.x=x;this.y=y;this.type=type;this.elite=!!elite;this.alive=true;this.alpha=1;this.life=3600;
+    this.x=x;this.y=y;this.type=type;this.elite=!!elite;this.alive=true;this.alpha=1;
+    this.life=Math.round(3600*Difficulty.get().corpseMul);
     this.interactable=true;this.draining=false;this.breeding=false;
     this.breedTimer=0;this.dronesInside=0;this.settled=false;
   }
@@ -1898,15 +1927,27 @@ const World = {
   loadRoom(key) {
     const r = this.rooms[key]; if(!r) return;
     this.curKey = key;
-    Game.enemies = r.enemies ? r.enemies.map(e => {
-      if(e.boss) return Game.bossDefeated ? null : new Boss({...e});
+    const mkEnemy = e => {
       const en = e.type==='robber' ? new Robber({...e}) : e.type==='zombiefly' ? new ZombieFly({...e}) : new Enemy({...e});
-      // ~10% chance of an elite: double stats, glowing, richer corpse
-      if(Math.random()<0.1){
+      // Elite roll: double stats, glowing, richer corpse (chance set by difficulty)
+      if(Math.random()<Difficulty.get().eliteChance){
         en.elite=true;en.hp*=2;en.maxHp=en.hp;en.damage*=2;en.xpValue*=2;
       }
       return en;
+    };
+    Game.enemies = r.enemies ? r.enemies.map(e => {
+      if(e.boss) return Game.bossDefeated ? null : new Boss({...e});
+      return mkEnemy(e);
     }).filter(Boolean) : [];
+    // Empress: extra invaders cloned from the room's own roster
+    const extra = Difficulty.get().extraEnemies;
+    if(extra>0 && r.enemies){
+      const pool = r.enemies.filter(e=>!e.boss);
+      for(let i=0;i<extra && pool.length;i++){
+        const src = pool[(Math.random()*pool.length)|0];
+        Game.enemies.push(mkEnemy({...src, x:src.x+(Math.random()-0.5)*60, y:src.y+(Math.random()-0.5)*40}));
+      }
+    }
     Game.projectiles = []; Game.corpses = []; Game.pickups = [];
     Game.queen.visited.add(key);
     if(Game.enemies.some(e=>e.isBoss)){Game.showPopup('THE HORNET QUEEN STIRS...');Sfx.play('bossRoar')}
@@ -3097,10 +3138,21 @@ const Game = {
     // HUD
     this._updateHUD();
 
-    // Death — the run ends
+    // Death — the run ends (Worker difficulty: the colony endures)
     if(q.hp<=0) {
       this.particles.emit(q.x+7,q.y+7,30,'#ff4444',{speed:5,life:40,sz:3});
       Bridge.vibrate(200);Sfx.play('death');
+      if(Difficulty.get().respawn){
+        this.honey=Math.floor(this.honey/2);
+        for(let i=0;i<5&&this.drones.length>0;i++)this.drones.pop();
+        q.hp=q.maxHp;q.vx=0;q.vy=0;q.invincible=90;q.shield=0;q.attacking=false;
+        this.corpses=[];this.pickups=[];
+        q.x=10*C.TILE;q.y=16*C.TILE;
+        this.world.loadRoom('0,0');this.screenShake=15;
+        this.showPopup('THE COLONY ENDURES — DRONES AND HONEY LOST');
+        this._saveGame();
+        return;
+      }
       this._gameOver();
       return;
     }
@@ -3129,7 +3181,7 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:(()=>{const t={};this.drones.filter(d=>d.alive).forEach(d=>{t[d.caste||'worker']=(t[d.caste||'worker']||0)+1});return t})(),
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
-      run:this.stats, bossDefeated:!!this.bossDefeated,
+      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode,
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
@@ -3560,6 +3612,17 @@ function refreshContinueBtn(){
   document.getElementById('lpCount').textContent=Lineage.data.points;
 }
 document.getElementById('lineageBtn').onclick=()=>{if(!Game.running)openLg()};
+function refreshDiffUI(){
+  ['worker','queen','empress'].forEach(m=>{
+    const el=document.getElementById('diff-'+m);
+    if(el)el.className='diff-btn'+(Difficulty.mode===m?' sel':'');
+  });
+  document.getElementById('diffDesc').textContent=Difficulty.get().desc;
+}
+['worker','queen','empress'].forEach(m=>{
+  document.getElementById('diff-'+m).onclick=()=>{Difficulty.set(m);Sfx.play('menuMove')};
+});
+refreshDiffUI();
 function startGame(save){
   Sfx.play('fanfare');
   document.getElementById('titleScreen').style.display='none';
@@ -3604,6 +3667,7 @@ function startGame(save){
       q.visited=new Set(save.visited&&save.visited.length?save.visited:['0,0']);
       if(save.run)Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0,...save.run};
       Game.bossDefeated=!!save.bossDefeated;
+      if(save.diff&&Difficulty.DEFS[save.diff])Difficulty.set(save.diff);
       if(save.room&&Game.world.rooms[save.room]){
         Game.world.loadRoom(save.room);
         q.x=save.x;q.y=save.y;

@@ -92,9 +92,15 @@ PHASE 2 — CONTENT EXPANSION (more stuff to fight and find)
          DONE 2026-07-04: honey/jelly/heart drops already existed; added
          genetic material (cyan gem, 5% drop, 25% from elites) — +1% to a
          random stat on pickup with named popup.
-[ ] 2.7  2-3 new rooms: Abandoned Comb (dark, limited visibility radius),
+[x] 2.7  2-3 new rooms: Abandoned Comb (dark, limited visibility radius),
          Flooded Cell (slow-movement water tiles), Throne Approach (leads
          to the boss, gauntlet layout).
+         DONE 2026-07-04: Abandoned Comb (-1,1, off Ancient Hive; dark:true
+         room flag -> visibility halo around queen). Flooded Cell (2,-1,
+         off Brood Chamber; new water tile 11 drags queen to ~30% speed,
+         flying enemies unaffected). Throne Approach (5,-1; gauntlet of
+         pillars/thorns/hornets now rerouted BETWEEN Outer Tunnel and the
+         Wasp Nest). New palettes per room. World is now 18 rooms.
 [x] 2.8  Royal jelly spending — currently harvested but underused. Ideas:
          temporary queen buffs (speed burst, invulnerability shell), or
          instant incubation of a pending breed.
@@ -237,5 +243,13 @@ PROGRESS LOG
             in-browser: genetic +1% random stat, shell costs 3 jelly,
             absorbs exactly 2 hits then shatters, third hit lands.
             Phase 2 remaining: 2.7 new rooms only.
+2026-07-04  Done: 2.7 — Abandoned Comb (darkness), Flooded Cell (water),
+            Throne Approach (boss gauntlet, rerouted 4,0 <-> 5,-1 <-> 5,0).
+            Verified in-browser: all 8 new/changed portal hops route
+            correctly both ways, water cuts queen to ~30% speed (63px vs
+            18px dash), dark overlay renders clean, no console errors.
+            PHASE 2 COMPLETE. Next: Phase 3 systems (3.1 castes, 3.2
+            construction, 3.3 pheromones, 3.4 meta, 3.5 difficulty) or
+            Phase 4 UX (4.1 tutorial is highest value).
 
 ================================================================================

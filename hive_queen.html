@@ -411,7 +411,10 @@ const Spr = {
       '2,1':{wall:'#28201c',wH:'#36302a',wL:'#181210',comb:'#3a2e26',cH:'#5a4636',bg1:'#0c0806',bg2:'#100a08',acc:'#aa6644',honey:'rgba(180,100,60,0.06)'}, // Larva Pits — pink-grub
       '3,1':{wall:'#2a3038',wH:'#384048',wL:'#161a20',comb:'#3a4658',cH:'#586a80',bg1:'#08100c',bg2:'#0c1410',acc:'#66aacc',honey:'rgba(100,180,220,0.10)'}, // Crystal Combs — icy blue
       '4,1':{wall:'#2a2018',wH:'#382c20',wL:'#16100c',comb:'#42301c',cH:'#5e442a',bg1:'#0a0604',bg2:'#0e0806',acc:'#886633',honey:'rgba(140,100,50,0.06)'}, // Forgotten Brood — sepia
-      '0,2':{wall:'#1c1820',wH:'#28242e',wL:'#0e0c14',comb:'#2a2438',cH:'#42385a',bg1:'#06040c',bg2:'#0a0810',acc:'#9966dd',honey:'rgba(160,100,220,0.10)'}  // Underdeep — violet
+      '0,2':{wall:'#1c1820',wH:'#28242e',wL:'#0e0c14',comb:'#2a2438',cH:'#42385a',bg1:'#06040c',bg2:'#0a0810',acc:'#9966dd',honey:'rgba(160,100,220,0.10)'}, // Underdeep — violet
+      '-1,1':{wall:'#241e16',wH:'#302820',wL:'#120e0a',comb:'#322a1c',cH:'#4a3e2a',bg1:'#080604',bg2:'#0a0806',acc:'#776644',honey:'rgba(140,120,70,0.05)'}, // Abandoned Comb — faded umber
+      '2,-1':{wall:'#1e2c34',wH:'#2a3a44',wL:'#101a20',comb:'#2a3e4e',cH:'#3e5a70',bg1:'#060c10',bg2:'#081014',acc:'#55aacc',honey:'rgba(80,170,220,0.10)'}, // Flooded Cell — drowned teal
+      '5,-1':{wall:'#2e1a14',wH:'#3e2820',wL:'#180c08',comb:'#4a2a1e',cH:'#6a4030',bg1:'#0e0604',bg2:'#120806',acc:'#ee6633',honey:'rgba(240,120,60,0.10)'}  // Throne Approach — ember
     };
     return P[k]||P['0,0'];
   },
@@ -514,6 +517,13 @@ const Spr = {
         c.fillStyle='#ccaa40';c.fillRect(tx+7,ty+4,2,2);
         const dg=Math.sin(Date.now()/300)*0.15+0.2;
         c.fillStyle=`rgba(220,170,0,${dg})`;c.fillRect(tx+1,ty,14,C.TILE);
+        break;
+      }
+      case 11: { // Flood water — slows the queen
+        const wv=Math.sin(Date.now()/500+x*1.3+y*0.7)*0.1;
+        c.fillStyle='rgba(30,70,110,0.75)';c.fillRect(tx,ty,C.TILE,C.TILE);
+        c.fillStyle=`rgba(70,140,200,${0.25+wv})`;c.fillRect(tx,ty+2+Math.sin(Date.now()/400+x*2)*1.5,C.TILE,2);
+        c.fillStyle=`rgba(120,190,240,${0.15+wv})`;c.fillRect(tx+3+((x*7+y*13)%6),ty+9+Math.sin(Date.now()/350+y)*1.5,5,1);
         break;
       }
       case 9: { // Royal cell
@@ -1947,10 +1957,11 @@ function buildRooms() {
       if(x===22&&(y===14||y===15)) return 7;
       // Honey drips
       if(y===36&&(x===8||x===10||x===36||x===38)) return 3;
-      // Portals — west, east, south
+      // Portals — west, east, south, north
       if(x===3&&y===20) return 10;     // → 1,0
       if(x===42&&y===18) return 10;    // → 3,0
       if(x===23&&y===37) return 10;    // → 2,1
+      if(x===23&&y===3) return 10;     // → 2,-1 (Flooded Cell)
       return 0;
     }),
     enemies: [
@@ -1966,7 +1977,8 @@ function buildRooms() {
     transitions: [
       {portalX:3,portalY:20,target:'1,0',spawnX:51*C.TILE,spawnY:15*C.TILE},
       {portalX:42,portalY:18,target:'3,0',spawnX:5*C.TILE,spawnY:18*C.TILE},
-      {portalX:23,portalY:37,target:'2,1',spawnX:18*C.TILE,spawnY:5*C.TILE}
+      {portalX:23,portalY:37,target:'2,1',spawnX:18*C.TILE,spawnY:5*C.TILE},
+      {portalX:23,portalY:3,target:'2,-1',spawnX:18*C.TILE,spawnY:19*C.TILE}
     ]
   };
 
@@ -2089,8 +2101,9 @@ function buildRooms() {
       if(x===15&&(y===15||y===16)) return 7;
       if(x===28&&(y===10||y===11)) return 7;
       if(y===26&&(x===14||x===28)) return 3;
-      // Portal — east only
+      // Portals — east, south
       if(x===40&&y===15) return 10;    // → 0,0
+      if(x===22&&y===27) return 10;    // → -1,1 (Abandoned Comb)
       return 0;
     }),
     enemies: [
@@ -2100,7 +2113,8 @@ function buildRooms() {
       {type:'wasp',x:480,y:120,patrolL:280,patrolR:640}
     ],
     transitions: [
-      {portalX:40,portalY:15,target:'0,0',spawnX:5*C.TILE,spawnY:16*C.TILE}
+      {portalX:40,portalY:15,target:'0,0',spawnX:5*C.TILE,spawnY:16*C.TILE},
+      {portalX:22,portalY:27,target:'-1,1',spawnX:17*C.TILE,spawnY:4*C.TILE}
     ]
   };
 
@@ -2217,7 +2231,7 @@ function buildRooms() {
     ],
     transitions: [
       {portalX:3,portalY:14,target:'3,0',spawnX:59*C.TILE,spawnY:18*C.TILE},
-      {portalX:34,portalY:14,target:'5,0',spawnX:5*C.TILE,spawnY:21*C.TILE},
+      {portalX:34,portalY:14,target:'5,-1',spawnX:5*C.TILE,spawnY:6*C.TILE},
       {portalX:19,portalY:24,target:'4,1',spawnX:22*C.TILE,spawnY:5*C.TILE}
     ]
   };
@@ -2260,7 +2274,7 @@ function buildRooms() {
       {type:'beetle',x:460,y:580,patrolL:240,patrolR:680}
     ],
     transitions: [
-      {portalX:3,portalY:21,target:'4,0',spawnX:33*C.TILE,spawnY:14*C.TILE}
+      {portalX:3,portalY:21,target:'5,-1',spawnX:46*C.TILE,spawnY:6*C.TILE}
     ]
   };
 
@@ -2484,6 +2498,119 @@ function buildRooms() {
       {portalX:28,portalY:3,target:'0,1',spawnX:26*C.TILE,spawnY:35*C.TILE}
     ]
   };
+
+  // ROOM -1,1 — Abandoned Comb (34x26) — lightless, crumbling, treasure in the dark
+  const rKw=34,rKh=26;
+  World.rooms['-1,1'] = {
+    name: 'Abandoned Comb', rw:rKw, rh:rKh, dark:true,
+    tiles: shapeRoom(rKw,rKh,(x,y)=>{
+      const cx=rKw/2,cy=rKh/2;
+      return Math.pow((x-cx)/(rKw*0.46),2)+Math.pow((y-cy)/(rKh*0.46),2)<1+Math.sin(x*0.8)*0.05;
+    },(x,y) => {
+      // Portal — north (back up to Ancient Hive)
+      if(x===17&&y===2) return 10;     // → -1,0
+      // Forgotten comb caches — worth finding in the dark
+      if(y>=8&&y<=9&&x>=6&&x<=8) return 4;
+      if(y>=17&&y<=19&&x>=24&&x<=26) return 4;
+      if(y>=20&&y<=21&&x>=10&&x<=12) return 4;
+      // Old royal cells
+      if(y===12&&(x===27||x===7)) return 9;
+      if(y===22&&x===18) return 9;
+      // Collapsed debris everywhere
+      if((x*7+y*11)%37<3) return 6;
+      // Broken pillars
+      if(x===13&&(y===7||y===8)) return 7;
+      if(x===22&&(y===13||y===14)) return 7;
+      // Propolis thorns near the south wall
+      if(y===23&&(x===14||x===22)) return 3;
+      return 0;
+    }),
+    enemies: [
+      {type:'moth',x:200,y:160,patrolL:100,patrolR:400},
+      {type:'moth',x:380,y:280,patrolL:200,patrolR:480},
+      {type:'beetle',x:160,y:300,patrolL:80,patrolR:320},
+      {type:'beetle',x:400,y:180,patrolL:260,patrolR:500},
+      {type:'zombiefly',x:280,y:240,patrolL:120,patrolR:440}
+    ],
+    transitions: [
+      {portalX:17,portalY:2,target:'-1,0',spawnX:22*C.TILE,spawnY:25*C.TILE}
+    ]
+  };
+
+  // ROOM 2,-1 — Flooded Cell (36x24) — a drowned chamber; the water slows you, not them
+  const rLw=36,rLh=24;
+  World.rooms['2,-1'] = {
+    name: 'Flooded Cell', rw:rLw, rh:rLh,
+    tiles: shapeRoom(rLw,rLh,(x,y)=>{
+      const cx=rLw/2,cy=rLh/2;
+      return Math.pow((x-cx)/(rLw*0.47),2)+Math.pow((y-cy)/(rLh*0.46),2)<1;
+    },(x,y) => {
+      // Portal — south (back down to Brood Chamber)
+      if(x===18&&y===21) return 10;    // → 2,0
+      // Dry-island rewards inside the pool
+      if((x===13&&y===10)||(x===24&&y===13)) return 9;
+      // The flood — a broad central pool
+      if(Math.pow((x-18)/(rLw*0.30),2)+Math.pow((y-11)/(rLh*0.28),2)<1) return 11;
+      // Honeycomb on the dry banks
+      if(y>=4&&y<=5&&x>=10&&x<=13) return 4;
+      if(y>=4&&y<=5&&x>=23&&x<=26) return 4;
+      if(y>=18&&y<=19&&x>=8&&x<=10) return 4;
+      if(y>=18&&y<=19&&x>=26&&x<=28) return 4;
+      // Jelly on the far banks
+      if(y===8&&(x===5||x===31)) return 9;
+      if(y===16&&(x===4||x===32)) return 9;
+      return 0;
+    }),
+    enemies: [
+      {type:'wasp',x:280,y:100,patrolL:120,patrolR:460},
+      {type:'wasp',x:380,y:300,patrolL:200,patrolR:520},
+      {type:'mite',x:140,y:280,patrolL:60,patrolR:280},
+      {type:'mite',x:460,y:120,patrolL:320,patrolR:540},
+      {type:'moth',x:300,y:200,patrolL:140,patrolR:460}
+    ],
+    transitions: [
+      {portalX:18,portalY:21,target:'2,0',spawnX:23*C.TILE,spawnY:5*C.TILE}
+    ]
+  };
+
+  // ROOM 5,-1 — Throne Approach (52x13) — the gauntlet before the Hornet Queen
+  const rMw=52,rMh=13;
+  World.rooms['5,-1'] = {
+    name: 'Throne Approach', rw:rMw, rh:rMh,
+    tiles: shapeRoom(rMw,rMh,(x,y)=>{
+      const cx=rMw/2,cy=rMh/2;
+      return Math.pow((x-cx)/(rMw*0.49),2)+Math.pow((y-cy)/(rMh*0.44),2)<1;
+    },(x,y) => {
+      // Portals — west (Outer Tunnel), east (Wasp Nest)
+      if(x===3&&y===6) return 10;      // → 4,0
+      if(x===48&&y===6) return 10;     // → 5,0
+      // Staggered pillars force a weave
+      if(x===12&&(y===4||y===5)) return 7;
+      if(x===19&&(y===7||y===8)) return 7;
+      if(x===26&&(y===4||y===5)) return 7;
+      if(x===33&&(y===7||y===8)) return 7;
+      if(x===40&&(y===4||y===5)) return 7;
+      // Propolis thorns lining the lanes
+      if(y===3&&(x===16||x===30||x===44)) return 3;
+      if(y===9&&(x===9||x===23||x===37)) return 3;
+      // A last meal before the throne
+      if(y===6&&(x===25||x===27)) return 9;
+      if(y===5&&(x===45||x===46)) return 4;
+      return 0;
+    }),
+    enemies: [
+      {type:'hornet',x:240,y:90,patrolL:100,patrolR:420},
+      {type:'hornet',x:540,y:110,patrolL:380,patrolR:700},
+      {type:'wasp',x:160,y:80,patrolL:80,patrolR:360},
+      {type:'wasp',x:420,y:120,patrolL:260,patrolR:600},
+      {type:'wasp',x:660,y:90,patrolL:480,patrolR:740},
+      {type:'beetle',x:340,y:130,patrolL:180,patrolR:520}
+    ],
+    transitions: [
+      {portalX:3,portalY:6,target:'4,0',spawnX:33*C.TILE,spawnY:14*C.TILE},
+      {portalX:48,portalY:6,target:'5,0',spawnX:5*C.TILE,spawnY:21*C.TILE}
+    ]
+  };
 }
 
 // ======================== MAIN GAME ========================
@@ -2585,6 +2712,14 @@ const Game = {
     if(Math.abs(q.vy)>C.MOVE_SPEED)q.vy=Math.sign(q.vy)*C.MOVE_SPEED;
     if(Math.abs(q.vx)<0.1)q.vx=0;
     if(Math.abs(q.vy)<0.1)q.vy=0;
+
+    // Flood water drags the queen down to half speed
+    const wtx=((q.x+q.w/2)/C.TILE)|0, wty=((q.y+q.h/2)/C.TILE)|0;
+    if(Phys.getTile(wtx,wty)===11){
+      q.vx*=0.55;q.vy*=0.55;
+      if(this.gameFrame%18===0&&(q.vx||q.vy))
+        this.particles.emit(q.x+7,q.y+q.h-2,2,'#66aadd',{speed:0.7,up:0.4,life:14,sz:1});
+    }
 
     Phys.moveX(q); Phys.moveY(q);
 
@@ -3079,6 +3214,16 @@ const Game = {
     }
 
     c.restore(); // end camera transform
+
+    // Darkness (Abandoned Comb) — visibility shrinks to a halo around the queen
+    if(room&&room.dark){
+      const dqx=q.x+7-this.camX, dqy=q.y+8-this.camY;
+      const dg=c.createRadialGradient(dqx,dqy,28,dqx,dqy,95);
+      dg.addColorStop(0,'rgba(0,0,0,0)');
+      dg.addColorStop(0.6,'rgba(0,0,0,0.55)');
+      dg.addColorStop(1,'rgba(0,0,0,0.93)');
+      c.fillStyle=dg;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
+    }
 
     // Vignette
     const vig=c.createRadialGradient(C.VIEW_W/2,C.VIEW_H/2,C.VIEW_W*0.35,C.VIEW_W/2,C.VIEW_H/2,C.VIEW_W*0.7);

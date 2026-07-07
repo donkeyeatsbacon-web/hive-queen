@@ -3841,12 +3841,34 @@ refreshContinueBtn();
 
 // ======================== GAME LOOP ========================
 buildRooms();
-function loop() {
-  if(Game.running&&!escOpen){Game.update();Game.draw()}
-  else if(Game.running&&escOpen){Game.draw()}
+// Fixed-timestep: game logic always ticks at 60Hz regardless of display
+// refresh rate (the whole codebase counts frames — a 120Hz monitor must
+// not run the hive at double speed). Rendering happens once per rAF.
+const TICK_MS = 1000/60;
+let _lastT = 0, _acc = 0;
+function advanceTime(t) {
+  if(!_lastT) _lastT = t;
+  let dt = t - _lastT; _lastT = t;
+  if(dt > 250) dt = TICK_MS;   // returning from a hidden tab: don't fast-forward
+  _acc += dt;
+  let steps = 0;
+  while(_acc >= TICK_MS && steps < 4) {   // cap catch-up to avoid a death spiral
+    if(Game.running && !escOpen) Game.update();
+    _acc -= TICK_MS; steps++;
+  }
+  if(_acc >= TICK_MS) _acc = TICK_MS;     // drop any backlog beyond the cap
+  if(Game.running) Game.draw();
+}
+function loop(t) {
+  advanceTime(t);
   requestAnimationFrame(loop);
 }
-loop();
+requestAnimationFrame(loop);
+
+// Pause when the window loses focus mid-run
+window.addEventListener('blur', () => {
+  if(Game.running && !escOpen && !goOpen && !vicOpen && !BreedMenu.active) openEsc();
+});
 
 // Android bridge hooks
 window.onGamePause=function(){Game.paused=true};

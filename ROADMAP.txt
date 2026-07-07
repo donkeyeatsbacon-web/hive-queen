@@ -197,7 +197,9 @@ PHASE 4 — UX & ACCESSIBILITY
          joystick option instead of fixed D-pad.
 [ ] 4.6  Colorblind-safe palette check for resource tiles (amber vs purple
          hexagons) and enemy types; add shape/pattern differentiation.
-[ ] 4.7  Pause on window blur (currently the game likely runs unfocused).
+[x] 4.7  Pause on window blur (currently the game likely runs unfocused).
+         DONE 2026-07-06: blur opens the pause menu mid-run; no effect at
+         title or in other overlays.
 
 --------------------------------------------------------------------------------
 PHASE 5 — TECHNICAL HEALTH
@@ -206,9 +208,14 @@ PHASE 5 — TECHNICAL HEALTH
          "(1)" suffix suggests a duplicate download).  DONE 2026-07-04.
 [x] 5.2  Put the project under git (currently not a repository) so we can
          track changes safely as we expand.  DONE 2026-07-04.
-[ ] 5.3  Frame-rate independence: verify update logic uses delta time, not
+[x] 5.3  Frame-rate independence: verify update logic uses delta time, not
          raw rAF ticks (breeding is measured in frames — 240 frames = ~4s
          only at 60fps; 120Hz monitors will halve incubation time).
+         DONE 2026-07-06: confirmed the bug was real (logic ticked once
+         per rAF). Fixed with a fixed-timestep accumulator: 60Hz logic
+         ticks at any refresh rate, max 4 catch-up steps, 250ms clamp on
+         tab return, render once per rAF. All frame-counted logic
+         (incubation, timers, music) now correct on 120Hz+ displays.
 [ ] 5.4  Split dev source into modules with a tiny build step that emits
          the single-file HTML for release (keep the no-dependency ship
          artifact, gain maintainability). Optional — only if the file
@@ -343,5 +350,12 @@ PROGRESS LOG
             three new steps advance on the real actions. NOTE: this
             changes the default control scheme — arrows no longer move
             the queen; worth a feel pass when playtesting (3.6).
+2026-07-06  Done: 5.3 frame-rate independence + 4.7 pause-on-blur.
+            Verified with synthetic timestamps: exactly ~60 logic ticks
+            per second at 30/60/120/240Hz, 5s tab-away gap = 1 tick,
+            blur pauses mid-run only. The game now plays identically on
+            any display.
+            Remaining: 3.2 construction, 3.6 human playtest, 4.2-4.6 UX,
+            5.4-5.6 tech.
 
 ================================================================================

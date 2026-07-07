@@ -167,6 +167,17 @@ PHASE 3 — SYSTEMS DEPTH (more interesting decisions)
          - Queen base HP 5 -> 6 (compensates for lost phantom heals).
          - Note: README stat table still says "half return" (see 5.6).
 
+[x] 3.7  (PLAYER IDEA, added 2026-07-06) Split queen/swarm control:
+         WASD moves the queen; arrow keys steer the swarm as its own
+         unit via a detached rally point; number keys 1-9 set how much
+         of the swarm obeys (1=all, 2=half, 3=third...).
+         DONE 2026-07-06: rally point detaches on arrow input (drones
+         orbit/fight/forage around their station), steer it onto the
+         queen to recall, pulsing gold marker, [STANCE · 1/N · RALLY]
+         HUD indicator, rally resets on room change, swarmDiv persisted
+         in save, touch d-pad rebound to queen keys. Tutorial extended
+         to 8 steps covering rally + splits.
+
 --------------------------------------------------------------------------------
 PHASE 4 — UX & ACCESSIBILITY
 --------------------------------------------------------------------------------
@@ -323,5 +334,14 @@ PROGRESS LOG
             so gains were invisible; mechanic was fine.)
             Remaining: 3.2 construction, 3.6 human playtest, 4.2-4.7 UX,
             5.3-5.6 tech. Phase 3 now complete except 3.2 + 3.6 playtest.
+2026-07-06  Done: 3.7 split queen/swarm control (player's idea). WASD =
+            queen only, arrows = swarm rally, 1-9 = fraction commanded.
+            Verified in-browser: input separation, detach/steer/recall
+            ("THE SWARM RETURNS"), 12/24 split on Digit2, stationed
+            drones orbit + fight + forage at the rally, HUD indicator,
+            save round-trip, rally resets on room change, tutorial's
+            three new steps advance on the real actions. NOTE: this
+            changes the default control scheme — arrows no longer move
+            the queen; worth a feel pass when playtesting (3.6).
 
 ================================================================================

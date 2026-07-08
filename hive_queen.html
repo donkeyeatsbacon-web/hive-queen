@@ -890,6 +890,13 @@ const BreedMenu = {
   casteDescs: ['balanced fighter','2x attack, +1 hp, won\'t be eaten','no attack \u2014 slowly heals the queen','no attack \u2014 gathers nearby resources','wide orbit shield, +1 hp'],
   inputCooldown: 0,
 
+  // Regenerate output: logarithmic bonus — sacrificing your first few drones
+  // pays ~3x each, tailing toward ~1x for big batches. Yield & elite multiply.
+  regenOut(n) {
+    const eliteMul = (this.corpse&&this.corpse.elite) ? 1.5 : 1;
+    return Math.max(1, Math.round((n + 4*Math.log(1 + n/2)) * DroneStats.count * eliteMul));
+  },
+
   open(corpse, maxDrones, isEmergency) {
     this.active = true;
     this.phase = 'stat';
@@ -948,7 +955,7 @@ const BreedMenu = {
     const eliteMul = (this.corpse&&this.corpse.elite) ? 1.5 : 1;  // elite corpses breed richer
     // Stat-upgrade returns scale with Yield: half the yield multiplier (base 120% -> 60% return)
     const yieldFrac = Math.min(0.9, DroneStats.count / 2);
-    const returnCount = isRegen ? Math.round(this.count * DroneStats.count * eliteMul) : Math.floor(this.count * yieldFrac * eliteMul);
+    const returnCount = isRegen ? this.regenOut(this.count) : Math.floor(this.count * yieldFrac * eliteMul);
     // Increase stat (skip for regen)
     if (!isRegen) DroneStats[stat] += 0.01 * this.count;
     // Pay the cost: ALL drones consumed
@@ -1099,7 +1106,7 @@ const BreedMenu = {
       // Preview
       c.font = '7px monospace';
       if (isRegen) {
-        const out = Math.round(this.count * DroneStats.count);
+        const out = this.regenOut(this.count);
         c.fillStyle = '#4f4';
         c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' drones') + '  \u2192  +' + out + ' new drones', W/2, py+82);
       } else {
@@ -1126,7 +1133,7 @@ const BreedMenu = {
       c.fillText('CHOOSE CASTE', W/2, py+14);
       c.fillStyle = '#887744';
       c.font = '7px monospace';
-      c.fillText('breeding ' + Math.round(this.count * DroneStats.count * ((this.corpse&&this.corpse.elite)?1.5:1)) + ' drones as...', W/2, py+24);
+      c.fillText('breeding ' + this.regenOut(this.count) + ' drones as...', W/2, py+24);
       for (let i = 0; i < 5; i++) {
         const sy = py + 38 + i * 22;
         const sel = i === this.casteIdx;

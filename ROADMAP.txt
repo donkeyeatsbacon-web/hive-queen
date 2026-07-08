@@ -372,5 +372,12 @@ PROGRESS LOG
             main loop with try/catch so any future frame exception logs
             to console instead of freezing. Verified: full emergency
             flow (menu -> count -> caste -> confirm -> hatch) clean.
+2026-07-07  Regenerate curve rework (player request): output now
+            round((n + 4*ln(1+n/2)) * yield * elite) — first drones pay
+            ~3x each, tailing to ~1x for big batches. At base yield:
+            1->3, 2->6, 3->8, 5->12, 10->21, 24->41 (was ~1:1.2 linear).
+            Shared regenOut() drives confirm + both menu previews.
+            Verified in-browser incl. live flow (2 sacrificed -> 6
+            hatched) and elite multiplier (5 -> 18).
 
 ================================================================================

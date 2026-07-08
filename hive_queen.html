@@ -58,9 +58,9 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div id="diffDesc" style="font-size:8px;color:#665533;margin-top:6px;letter-spacing:1px"></div>
   <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
-    <div style="color:#998844"><span style="color:#ddaa00">QUEEN</span> &nbsp; WASD &nbsp;&nbsp; <span style="color:#ddaa00">SWARM</span> &nbsp; Arrows &nbsp;&nbsp; <span style="color:#ddaa00">SPLIT</span> &nbsp; 1-9 &nbsp;&nbsp; <span style="color:#ddaa00">STING</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
+    <div style="color:#998844"><span style="color:#ddaa00">QUEEN</span> &nbsp; WASD &nbsp;&nbsp; <span style="color:#ddaa00">SWARM</span> &nbsp; Arrows &nbsp;&nbsp; <span style="color:#ddaa00">SPLIT</span> &nbsp; 1-9 &nbsp;&nbsp; <span style="color:#ddaa00">STING / INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">CONSUME</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
     <div style="margin-top:8px;color:#887744">&#x25BC; <span style="color:#cc9922">KILL INTRUDERS</span> — your drones auto-attack nearby threats</div>
-    <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — press attack (X/Z) on honeycomb or royal jelly to collect before enemies raid them</div>
+    <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — press Space on honeycomb or royal jelly to collect before enemies raid them</div>
     <div>&#x25BC; <span style="color:#cc9922">SEED CORPSES</span> — press Space on a dead enemy to open the breed menu</div>
     <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest drones to upgrade a stat (+1% per drone) or regenerate new drones using your yield multiplier</div>
     <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
@@ -70,7 +70,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrow keys steer the swarm as its own unit; number keys choose how much of it obeys (1=all, 2=half...); steer it back onto the queen to recall</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
-    <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press Space to consume a drone and heal (or gain +1 max HP if full)</div>
+    <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press X to consume a drone and heal (or gain +1 max HP if full)</div>
     <div>&#x25BC; <span style="color:#cc9922">EMERGENCY</span> — with no drones, sacrifice HP on a corpse to restart your swarm</div>
   </div>
 </div>
@@ -89,8 +89,8 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 <div id="touchControls">
   <div id="btn-left" class="touch-btn">&laquo;</div>
   <div id="btn-right" class="touch-btn">&raquo;</div>
-  <div id="btn-jump" class="touch-btn">INJ</div>
-  <div id="btn-attack" class="touch-btn">ATK</div>
+  <div id="btn-jump" class="touch-btn">ATK</div>
+  <div id="btn-attack" class="touch-btn">EAT</div>
   <div id="btn-menu" class="touch-btn" style="top:10px;right:10px;bottom:auto;width:44px;height:44px;font-size:9px;">ESC</div>
 </div>
 
@@ -346,8 +346,9 @@ const Input = {
   swarmUp()    { return this.held('ArrowUp') },
   swarmDown()  { return this.held('ArrowDown') },
   jump()  { return this.pressed('ArrowUp') || this.pressed('KeyW') },
-  attack(){ return this.pressed('KeyX')    || this.pressed('KeyZ') },
-  interact(){ return this.pressed('Space') || this.pressed('KeyE') },
+  // Space stings AND injects (corpse proximity decides); X/Z consumes a drone
+  attack(){ return this.pressed('Space')   || this.pressed('KeyE') },
+  consume(){ return this.pressed('KeyX')   || this.pressed('KeyZ') },
   regenDrone(){ return this.pressed('KeyV') },
   flush() { this.jp = {}; this.jr = {} }
 };
@@ -791,8 +792,8 @@ const Tutorial = {
   active:false, step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false,
   STEPS:[
     'MOVE YOUR QUEEN WITH W A S D',
-    'PRESS X TO STING',
-    'STAND ON A GLOWING COMB · PRESS X TO HARVEST',
+    'PRESS SPACE TO STING',
+    'STAND ON A GLOWING COMB · PRESS SPACE TO HARVEST',
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
     'PRESS SPACE ON A CORPSE — BREED THE FALLEN',
     'HOLD THE ARROW KEYS — SEND THE SWARM OUT',
@@ -3021,11 +3022,20 @@ const Game = {
     const K=this.swarm.attached?0:Math.ceil(aliveD.length/this.swarmDiv);
     aliveD.forEach((d,i)=>{d.station=(i<K)?this.swarm:null});
 
-    // Resource cells: harvest only (press attack to collect)
+    // A nearby usable corpse claims the Space press (inject beats sting/harvest)
+    let nearCorpse=null;
+    if(!BreedMenu.active){
+      for(const co of this.corpses){
+        if(!co.alive||!co.interactable||co.draining||co.breeding)continue;
+        if(Math.hypot((q.x+7)-(co.x+8),(q.y+7)-(co.y+8))<30){nearCorpse=co;break}
+      }
+    }
+
+    // Resource cells: harvest only (press Space to collect)
     const qtx=((q.x+q.w/2)/C.TILE)|0, qty=((q.y+q.h/2)/C.TILE)|0;
     const qTile=Phys.getTile(qtx,qty);
-    // Harvest resources: press attack on a resource tile to collect it
-    if(Input.attack() && (qTile===4||qTile===9)) {
+    // Harvest resources: press Space on a resource tile to collect it
+    if(Input.attack() && !nearCorpse && (qTile===4||qTile===9)) {
       const room=this.world.rooms[this.world.curKey];
       if(room) {
         room.tiles[qty][qtx]=0;
@@ -3072,7 +3082,7 @@ const Game = {
     const aliveCorpses = this.corpses.filter(c=>c.alive&&!c.breeding).length;
     q.desperate = aliveDrones === 0 && aliveCorpses === 0;
     if(q.attackCooldown>0)q.attackCooldown--;
-    if(Input.attack()&&q.attackCooldown<=0) {
+    if(Input.attack()&&!nearCorpse&&q.attackCooldown<=0) {
       q.attacking=true;
       if(q.desperate) {
         q.attackTimer=18;q.attackCooldown=14;
@@ -3161,28 +3171,20 @@ const Game = {
     this.corpses.forEach(c=>c.update());this.corpses=this.corpses.filter(c=>c.alive);
     this.pickups.forEach(p=>p.update());this.pickups=this.pickups.filter(p=>p.alive);
 
-    // Corpse seeding (press Space on corpse — opens breed menu)
-    if(!BreedMenu.active) {
-      this.corpses.forEach(c => {
-        if(!c.alive||!c.interactable||c.draining||c.breeding) return;
-        if(Input.interact()) {
-          const cdist = Math.hypot((q.x+7)-(c.x+8), (q.y+7)-(c.y+8));
-          if(cdist < 30) {
-            const orbitCount = this.drones.filter(d=>d.alive&&d.state==='orbit').length;
-            if(orbitCount > 0) {
-              BreedMenu.open(c, orbitCount, false);
-              Bridge.vibrate(10);
-            } else if(q.hp > 1) {
-              BreedMenu.open(c, q.hp - 1, true);
-              Bridge.vibrate(15);
-            }
-          }
-        }
-      });
+    // Corpse seeding (Space on a corpse — opens breed menu)
+    if(!BreedMenu.active && nearCorpse && Input.attack()) {
+      const orbitCount = this.drones.filter(d=>d.alive&&d.state==='orbit').length;
+      if(orbitCount > 0) {
+        BreedMenu.open(nearCorpse, orbitCount, false);
+        Bridge.vibrate(10);
+      } else if(q.hp > 1) {
+        BreedMenu.open(nearCorpse, q.hp - 1, true);
+        Bridge.vibrate(15);
+      }
     }
 
-    // Consume drone to heal (Space, only if no corpse was seeded) — soldiers refuse
-    if(Input.interact()&&this.drones.length>0&&!BreedMenu.active) {
+    // Consume drone to heal (X/Z — its own key, no more accidental snacking) — soldiers refuse
+    if(Input.consume()&&this.drones.length>0&&!BreedMenu.active) {
       const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit'&&d.caste!=='soldier');
       if(idx<0&&this.drones.some(d=>d.alive&&d.state==='orbit'))this.showPopup('SOLDIERS REFUSE TO BE EATEN');
       if(idx>=0) {

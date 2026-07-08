@@ -364,5 +364,13 @@ PROGRESS LOG
             tutorial texts updated. Verified in-browser: all five paths
             (sting, consume, inject-over-sting, harvest, emergency
             inject) behave correctly.
+2026-07-07  FIX (player-reported): emergency breed menu hard-froze the
+            game — its count-phase HP preview referenced `actualCost`,
+            a variable that never existed (pre-existing bug from the
+            original file). Every draw threw a ReferenceError, killing
+            the rAF chain. Fixed to `this.count`; also hardened the
+            main loop with try/catch so any future frame exception logs
+            to console instead of freezing. Verified: full emergency
+            flow (menu -> count -> caste -> confirm -> hatch) clean.
 
 ================================================================================

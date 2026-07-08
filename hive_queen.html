@@ -1116,7 +1116,7 @@ const BreedMenu = {
 
       if (this.emergency) {
         c.fillStyle = '#f66';
-        c.fillText('\u2665 ' + Game.queen.hp + ' \u2192 ' + (Game.queen.hp - actualCost), W/2, py+108);
+        c.fillText('\u2665 ' + Game.queen.hp + ' \u2192 ' + (Game.queen.hp - this.count), W/2, py+108);
       }
 
       c.fillStyle = '#556';
@@ -3862,7 +3862,8 @@ function advanceTime(t) {
   if(Game.running) Game.draw();
 }
 function loop(t) {
-  advanceTime(t);
+  // A thrown frame must never kill the rAF chain (= hard freeze); log and carry on
+  try { advanceTime(t) } catch(e) { console.error('frame error:', e) }
   requestAnimationFrame(loop);
 }
 requestAnimationFrame(loop);

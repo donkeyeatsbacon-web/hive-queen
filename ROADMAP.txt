@@ -411,5 +411,12 @@ PROGRESS LOG
             Progress dots now self-centre for any step count.
             Verified in-browser: start tally 16/2/2/2/2, full squad arc
             advances on real actions, banner clean at all 11 steps.
+2026-07-07  Squad rejoin on room change (player request): behavior
+            already existed in loadRoom but was silent — added the
+            "SQUADS REJOIN THE SWARM — N RETURN" popup and cleared
+            stale forageTargets on room load. Verified via a real
+            portal walk with a committed squad left behind: arrived in
+            -1,0 with 0 committed, all drones within 60px of the
+            queen, popup shown.
 
 ================================================================================

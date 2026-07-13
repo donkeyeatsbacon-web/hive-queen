@@ -2064,8 +2064,11 @@ const World = {
     Bird.reset();
     document.getElementById('roomDisplay').textContent = r.name.toUpperCase();
     // Reset drone positions
-    Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.station=null; d.committed=false; d.state='orbit' });
+    // Squads left behind rejoin the queen when she changes chambers
+    const rejoined=Game.drones.filter(d=>d.alive&&d.committed).length;
+    Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.forageTarget=null; d.station=null; d.committed=false; d.state='orbit' });
     if(Game.swarm)Game.swarm.attached=true;  // rally and squads do not cross rooms
+    if(rejoined>0)Game.showPopup('SQUADS REJOIN THE SWARM — '+rejoined+' RETURN');
     // (Waves removed — rooms use static enemy placement)
   },
 

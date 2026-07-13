@@ -67,7 +67,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
     <div>&#x25BC; <span style="color:#cc9922">CASTES</span> — regenerated drones can hatch as soldiers, nurses, foragers or guards</div>
     <div>&#x25BC; <span style="color:#cc9922">PHEROMONES</span> — press Tab to switch swarm stance: DEFEND / HUNT / HARVEST</div>
-    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrow keys steer the swarm as its own unit; 1-5 send a fraction (1=all... 5=fifth), 6-0 commit a whole caste (6 soldiers, 7 nurses, 8 foragers, 9 guards, 0 workers); steer it onto the queen to recall</div>
+    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrows steer the swarm; 6-0 select a caste (6 soldiers, 7 nurses, 8 foragers, 9 guards, 0 workers), 1-5 take a fraction of it — 6 then 2 sends half the soldiers. Press + to commit the group to act on its own (hunt or harvest room-wide); − recalls all squads</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
     <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press X to consume a drone and heal (or gain +1 max HP if full)</div>
@@ -732,6 +732,8 @@ const Spr = {
     // Tiny thruster glow
     c.fillStyle=`rgba(0,150,255,${0.15+Math.sin(d.frame*0.3)*0.1})`;
     c.fillRect(d.x+1, d.y+3, 2, 1);
+    // Committed squads fly a little gold pennant
+    if(d.committed){c.fillStyle='#ffaa00';c.fillRect(d.x+1,d.y-3,2,2)}
   }
 };
 
@@ -826,7 +828,7 @@ const Tutorial = {
       case 3: if((s.kills||0)>0) this._advance(); break;
       case 4: if(this.breedConfirmed) this._advance(); break;
       case 5: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
-      case 6: if(Game.swarmSel&&Game.swarmSel.mode==='frac'&&Game.swarmSel.div===2) this._advance(); break;
+      case 6: if(Game.swarmSel&&Game.swarmSel.div===2) this._advance(); break;
       case 7: if(++this.timer>420) this._advance(); break;
     }
   },
@@ -1183,14 +1185,15 @@ class Drone {
     this.frame = Math.random()*60|0;
     this.attackTarget = null; this.burrowTarget = null; this.forageTarget = null;
     this.forageCd = 0; this.station = null;
+    this.committed = false; this.commitX = 0; this.commitY = 0;
     this.state = 'orbit';
   }
   update(enemies, corpses) {
     if (!this.alive) return; this.frame++;
     const CS = Drone.CASTES[this.caste] || Drone.CASTES.worker;
-    // Centre of this drone's world: its rally station, or the queen
-    const cx = this.station ? this.station.x : this.owner.x+7;
-    const cy = this.station ? this.station.y : this.owner.y+7;
+    // Centre of this drone's world: its commit anchor, rally station, or the queen
+    const cx = this.committed ? this.commitX : this.station ? this.station.x : this.owner.x+7;
+    const cy = this.committed ? this.commitY : this.station ? this.station.y : this.owner.y+7;
     if (this.state==='burrow' && this.burrowTarget) {
       const dx=this.burrowTarget.x+8-this.x, dy=this.burrowTarget.y+8-this.y;
       const d=Math.hypot(dx,dy);
@@ -1212,8 +1215,9 @@ class Drone {
       return;
     }
     const stance = STANCES[Game.stance] || STANCES.defend;
-    // Foragers gather always; in HARVEST stance the rest of the swarm pitches in (nurses never)
-    const gatherer = this.caste==='forager' || (stance.gather && this.caste!=='nurse');
+    // Foragers gather always; in HARVEST stance the rest of the swarm pitches in
+    // (nurses never; committed non-foragers hunt instead of gathering)
+    const gatherer = this.caste==='forager' || (!this.committed && stance.gather && this.caste!=='nurse');
     if (gatherer) {
       if (this.forageCd>0) this.forageCd--;
       if (this.state==='forage' && this.forageTarget) {
@@ -1239,11 +1243,13 @@ class Drone {
         // Scan for a resource tile near the queen
         const room=Game.world.rooms[Game.world.curKey];
         if (room) {
-          const qtx=(cx/C.TILE)|0, qty=(cy/C.TILE)|0;
+          // Committed foragers roam from wherever they are, and see further
+          const qtx=((this.committed?this.x:cx)/C.TILE)|0, qty=((this.committed?this.y:cy)/C.TILE)|0;
+          const R=this.committed?14:8;
           const rW=room.rw||C.ROOM_W, rH=room.rh||C.ROOM_H;
           let best=null,bd=1e9;
-          for(let ty=Math.max(0,qty-8);ty<=Math.min(rH-1,qty+8);ty++)
-            for(let tx=Math.max(0,qtx-8);tx<=Math.min(rW-1,qtx+8);tx++){
+          for(let ty=Math.max(0,qty-R);ty<=Math.min(rH-1,qty+R);ty++)
+            for(let tx=Math.max(0,qtx-R);tx<=Math.min(rW-1,qtx+R);tx++){
               const t=room.tiles[ty][tx];
               if(t===4||t===9){const dd=Math.hypot(tx-qtx,ty-qty);if(dd<bd){bd=dd;best={tx,ty,tile:t}}}
             }
@@ -1251,9 +1257,10 @@ class Drone {
         }
       }
     }
-    // Look for nearby enemies (fighting castes only; stance scales the leash)
+    // Look for nearby enemies (fighting castes only; stance scales the leash;
+    // committed squads hunt the whole room)
     if (CS.fights && !this.attackTarget) {
-      const CMD=CS.range*stance.rangeMul;
+      const CMD=this.committed?1e9:CS.range*stance.rangeMul;
       let best=Infinity;
       enemies.forEach(e => { if (!e.alive) return;
         const dq=Math.hypot(e.x+8-cx,e.y+8-cy);
@@ -2050,8 +2057,8 @@ const World = {
     Bird.reset();
     document.getElementById('roomDisplay').textContent = r.name.toUpperCase();
     // Reset drone positions
-    Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.station=null; d.state='orbit' });
-    if(Game.swarm)Game.swarm.attached=true;  // the rally does not cross rooms
+    Game.drones.forEach(d => { d.x=Game.queen.x+7; d.y=Game.queen.y+7; d.attackTarget=null; d.burrowTarget=null; d.station=null; d.committed=false; d.state='orbit' });
+    if(Game.swarm)Game.swarm.attached=true;  // rally and squads do not cross rooms
     // (Waves removed — rooms use static enemy placement)
   },
 
@@ -2998,26 +3005,54 @@ const Game = {
     Phys.moveX(q); Phys.moveY(q);
 
     // === SWARM COMMAND ===
-    // 1-5 pick a fraction of the swarm; 6-0 commit an entire caste
+    // 6-0 select a caste (press again to deselect); 1-5 then take a fraction
+    // of the current scope — so 6 then 2 commands half the soldiers.
+    const CASTE_KEYS={Digit6:'soldier',Digit7:'nurse',Digit8:'forager',Digit9:'guard',Digit0:'worker'};
+    const CASTE_PLURAL={soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'};
     for(let n=1;n<=5;n++){
       if(Input.pressed('Digit'+n)){
-        this.swarmSel={mode:'frac',div:n,caste:null};
-        this.showPopup('SWARM COMMAND: '+(n===1?'THE WHOLE SWARM':'1/'+n+' OF THE SWARM'));
+        this.swarmSel.div=n;
+        const scope=this.swarmSel.caste?'THE '+CASTE_PLURAL[this.swarmSel.caste]:'THE SWARM';
+        this.showPopup('SWARM COMMAND: '+(n===1?'ALL OF '+scope:'1/'+n+' OF '+scope));
         Sfx.play('menuMove');
         break;
       }
     }
-    const CASTE_KEYS={Digit6:'soldier',Digit7:'nurse',Digit8:'forager',Digit9:'guard',Digit0:'worker'};
-    const CASTE_PLURAL={soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'};
     for(const code in CASTE_KEYS){
       if(Input.pressed(code)){
         const cs=CASTE_KEYS[code];
-        this.swarmSel={mode:'caste',div:1,caste:cs};
-        const nAlive=this.drones.filter(d=>d.alive&&d.caste===cs).length;
-        this.showPopup('SWARM COMMAND: ALL '+CASTE_PLURAL[cs]+(nAlive?' ('+nAlive+')':' — NONE ALIVE'));
+        if(this.swarmSel.caste===cs){
+          this.swarmSel={caste:null,div:1};
+          this.showPopup('SWARM COMMAND: THE WHOLE SWARM');
+        } else {
+          this.swarmSel={caste:cs,div:1};
+          const nAlive=this.drones.filter(d=>d.alive&&!d.committed&&d.caste===cs).length;
+          this.showPopup('SWARM COMMAND: ALL '+CASTE_PLURAL[cs]+(nAlive?' ('+nAlive+')':' — NONE ALIVE'));
+        }
         Sfx.play('menuMove');
         break;
       }
+    }
+    // + commits the rallied group: they act on their own until recalled
+    if(Input.pressed('Equal')||Input.pressed('NumpadAdd')){
+      if(!this.swarm.attached){
+        let n=0;
+        this.drones.forEach(d=>{
+          if(d.alive&&d.station){d.committed=true;d.commitX=this.swarm.x;d.commitY=this.swarm.y;d.station=null;n++}
+        });
+        if(n>0){
+          this.swarm.attached=true;
+          this.showPopup('SQUAD COMMITTED — '+n+' ACT ON THEIR OWN');
+          this.particles.emit(this.swarm.x,this.swarm.y,12,'#ffaa00',{speed:2,up:1,life:18,sz:2});
+          Sfx.play('breed');Bridge.vibrate(20);
+        }
+      } else this.showPopup('RALLY A GROUP FIRST (ARROWS), THEN +');
+    }
+    // − recalls every committed squad
+    if(Input.pressed('Minus')||Input.pressed('NumpadSubtract')){
+      let n=0;
+      this.drones.forEach(d=>{if(d.alive&&d.committed){d.committed=false;n++}});
+      if(n>0){this.showPopup('ALL SQUADS RECALLED — '+n+' RETURN');Sfx.play('menuSel')}
     }
     let swx=0,swy=0;
     if(Input.swarmLeft())swx=-1;
@@ -3037,15 +3072,16 @@ const Game = {
       this.showPopup('THE SWARM RETURNS');
       Sfx.play('menuSel');
     }
-    // Who answers the rally: a fraction of the swarm, or an entire caste
-    const aliveD=this.drones.filter(d=>d.alive);
+    // Who answers the rally: the selected scope (caste and/or fraction).
+    // Committed drones are out of the pool — they have their own orders.
+    const aliveD=this.drones.filter(d=>d.alive&&!d.committed);
     if(this.swarm.attached){
       aliveD.forEach(d=>{d.station=null});
-    } else if(this.swarmSel.mode==='caste'){
-      aliveD.forEach(d=>{d.station=(d.caste===this.swarmSel.caste)?this.swarm:null});
     } else {
-      const K=Math.ceil(aliveD.length/this.swarmSel.div);
-      aliveD.forEach((d,i)=>{d.station=(i<K)?this.swarm:null});
+      const pool=this.swarmSel.caste?aliveD.filter(d=>d.caste===this.swarmSel.caste):aliveD;
+      const K=Math.ceil(pool.length/this.swarmSel.div);
+      const chosen=new Set(pool.slice(0,K));
+      aliveD.forEach(d=>{d.station=chosen.has(d)?this.swarm:null});
     }
 
     // A nearby usable corpse claims the Space press (inject beats sting/harvest)
@@ -3347,7 +3383,7 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:(()=>{const t={};this.drones.filter(d=>d.alive).forEach(d=>{t[d.caste||'worker']=(t[d.caste||'worker']||0)+1});return t})(),
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
-      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance, swarmSel:this.swarmSel||{mode:'frac',div:1,caste:null},
+      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance, swarmSel:this.swarmSel||{caste:null,div:1},
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
@@ -3472,12 +3508,16 @@ const Game = {
     // Enemy count bar
     const aliveEn = Game.enemies.filter(e=>e.alive).length;
     let waveText = aliveEn > 0 ? aliveEn + ' INVADERS REMAIN' : 'ROOM CLEAR';
-    const selBit=this.swarmSel&&this.swarmSel.mode==='caste'
-      ? ' · '+({soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'})[this.swarmSel.caste]
-      : (this.swarmSel&&this.swarmSel.div>1?' · 1/'+this.swarmSel.div:'');
+    let selBit='';
+    if(this.swarmSel){
+      if(this.swarmSel.caste)selBit+=' · '+({soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'})[this.swarmSel.caste];
+      if(this.swarmSel.div>1)selBit+=(this.swarmSel.caste?' ':' · ')+'1/'+this.swarmSel.div;
+    }
+    const nCommitted=this.drones.filter(d=>d.alive&&d.committed).length;
     const stLabel=(STANCES[this.stance]||STANCES.defend).label
       +selBit
-      +(this.swarm&&!this.swarm.attached?' · RALLY':'');
+      +(this.swarm&&!this.swarm.attached?' · RALLY':'')
+      +(nCommitted?' · ⚑'+nCommitted:'');
     document.getElementById('waveBar').textContent='['+stLabel+']  '+(statText?'DRONES: '+statText+'  ':'') + waveText;
 
     // Popup
@@ -3826,7 +3866,7 @@ function startGame(save){
   Game.bossDefeated=false;
   Game.stance='defend';
   Game.swarm={x:0,y:0,attached:true};
-  Game.swarmSel={mode:'frac',div:1,caste:null};
+  Game.swarmSel={caste:null,div:1};
   // Royal Lineage bonuses apply to fresh runs (continues restore their own state)
   if(!save){
     DroneStats.count += 0.05*Lineage.lvl('yield');
@@ -3860,13 +3900,12 @@ function startGame(save){
       Game.bossDefeated=!!save.bossDefeated;
       if(save.diff&&Difficulty.DEFS[save.diff])Difficulty.set(save.diff);
       if(save.stance&&STANCES[save.stance])Game.stance=save.stance;
-      if(save.swarmSel&&(save.swarmSel.mode==='frac'||save.swarmSel.mode==='caste')){
-        Game.swarmSel={mode:save.swarmSel.mode,
-          div:Math.min(5,Math.max(1,save.swarmSel.div|0||1)),
-          caste:Drone.CASTES[save.swarmSel.caste]?save.swarmSel.caste:null};
-        if(Game.swarmSel.mode==='caste'&&!Game.swarmSel.caste)Game.swarmSel={mode:'frac',div:1,caste:null};
+      if(save.swarmSel){
+        Game.swarmSel={
+          caste:Drone.CASTES[save.swarmSel.caste]?save.swarmSel.caste:null,
+          div:Math.min(5,Math.max(1,save.swarmSel.div|0||1))};
       } else if(save.swarmDiv>=1){  // legacy saves
-        Game.swarmSel={mode:'frac',div:Math.min(5,save.swarmDiv|0),caste:null};
+        Game.swarmSel={caste:null,div:Math.min(5,save.swarmDiv|0)};
       }
       if(save.room&&Game.world.rooms[save.room]){
         Game.world.loadRoom(save.room);

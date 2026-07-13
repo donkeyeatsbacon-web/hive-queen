@@ -390,5 +390,18 @@ PROGRESS LOG
             tutorial + title help updated. Verified in-browser: spend
             removed exactly the 4 workers of a 9-drone mixed swarm,
             caste rallies station exactly their caste, save round-trip.
+2026-07-07  Squad system (player request): selections now COMPOSE —
+            6 then 2 = half the soldiers (caste keys toggle; 1-5 take a
+            fraction of the current scope). + commits the rallied group
+            as an autonomous squad: fighters hunt enemies room-wide
+            until none remain, committed foragers roam and keep
+            harvesting (14-tile self-centred scan), idle squads hold
+            their commit anchor. Rally reattaches on commit so more
+            groups can be ordered. − recalls all squads; room changes
+            recall automatically. Gold pennant on committed drones,
+            HUD shows ⚑N. Verified in-browser: 2/4 soldiers via 6+2,
+            commit hunted 2 distant enemies while home guard stayed,
+            2 committed foragers autonomously harvested 20 tiles,
+            toggle + recall + multi-squad all clean.
 
 ================================================================================

@@ -379,5 +379,16 @@ PROGRESS LOG
             Shared regenOut() drives confirm + both menu previews.
             Verified in-browser incl. live flow (2 sacrificed -> 6
             hatched) and elite multiplier (5 -> 18).
+2026-07-07  Worker-only spending + caste command keys (player request):
+            breed menu counts and consumes ONLY workers (specialists
+            are permanent; specialists-only swarm -> emergency inject
+            with explanatory popup). Number row reworked: 1-5 = swarm
+            fractions (fifth is the floor), 6-0 = commit an entire
+            caste to the rally (6 soldiers, 7 nurses, 8 foragers,
+            9 guards, 0 workers; "NONE ALIVE" feedback). HUD shows the
+            selection, swarmSel persisted (legacy swarmDiv clamps),
+            tutorial + title help updated. Verified in-browser: spend
+            removed exactly the 4 workers of a 9-drone mixed swarm,
+            caste rallies station exactly their caste, save round-trip.
 
 ================================================================================

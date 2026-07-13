@@ -58,16 +58,16 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div id="diffDesc" style="font-size:8px;color:#665533;margin-top:6px;letter-spacing:1px"></div>
   <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
-    <div style="color:#998844"><span style="color:#ddaa00">QUEEN</span> &nbsp; WASD &nbsp;&nbsp; <span style="color:#ddaa00">SWARM</span> &nbsp; Arrows &nbsp;&nbsp; <span style="color:#ddaa00">SPLIT</span> &nbsp; 1-9 &nbsp;&nbsp; <span style="color:#ddaa00">STING / INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">CONSUME</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
+    <div style="color:#998844"><span style="color:#ddaa00">QUEEN</span> &nbsp; WASD &nbsp;&nbsp; <span style="color:#ddaa00">SWARM</span> &nbsp; Arrows &nbsp;&nbsp; <span style="color:#ddaa00">SPLIT</span> &nbsp; 1-5 &nbsp;&nbsp; <span style="color:#ddaa00">CASTE</span> &nbsp; 6-0 &nbsp;&nbsp; <span style="color:#ddaa00">STING / INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">CONSUME</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
     <div style="margin-top:8px;color:#887744">&#x25BC; <span style="color:#cc9922">KILL INTRUDERS</span> — your drones auto-attack nearby threats</div>
     <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — press Space on honeycomb or royal jelly to collect before enemies raid them</div>
     <div>&#x25BC; <span style="color:#cc9922">SEED CORPSES</span> — press Space on a dead enemy to open the breed menu</div>
-    <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest drones to upgrade a stat (+1% per drone) or regenerate new drones using your yield multiplier</div>
+    <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest WORKERS to upgrade a stat (+1% each) or regenerate new drones; specialist castes can never be spent</div>
     <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
     <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
     <div>&#x25BC; <span style="color:#cc9922">CASTES</span> — regenerated drones can hatch as soldiers, nurses, foragers or guards</div>
     <div>&#x25BC; <span style="color:#cc9922">PHEROMONES</span> — press Tab to switch swarm stance: DEFEND / HUNT / HARVEST</div>
-    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrow keys steer the swarm as its own unit; number keys choose how much of it obeys (1=all, 2=half...); steer it back onto the queen to recall</div>
+    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrow keys steer the swarm as its own unit; 1-5 send a fraction (1=all... 5=fifth), 6-0 commit a whole caste (6 soldiers, 7 nurses, 8 foragers, 9 guards, 0 workers); steer it onto the queen to recall</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
     <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press X to consume a drone and heal (or gain +1 max HP if full)</div>
@@ -797,7 +797,7 @@ const Tutorial = {
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
     'PRESS SPACE ON A CORPSE — BREED THE FALLEN',
     'HOLD THE ARROW KEYS — SEND THE SWARM OUT',
-    'PRESS 2 — COMMAND HALF THE SWARM (1-9 SPLITS)',
+    'PRESS 2 — COMMAND HALF THE SWARM (1-5 SPLIT · 6-0 CASTE)',
     'STEER THE SWARM ONTO THE QUEEN TO RECALL · V · C · TAB'
   ],
   start() {
@@ -826,7 +826,7 @@ const Tutorial = {
       case 3: if((s.kills||0)>0) this._advance(); break;
       case 4: if(this.breedConfirmed) this._advance(); break;
       case 5: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
-      case 6: if(Game.swarmDiv===2) this._advance(); break;
+      case 6: if(Game.swarmSel&&Game.swarmSel.mode==='frac'&&Game.swarmSel.div===2) this._advance(); break;
       case 7: if(++this.timer>420) this._advance(); break;
     }
   },
@@ -972,7 +972,7 @@ const BreedMenu = {
     } else {
       let removed = 0;
       for (let i = Game.drones.length - 1; i >= 0 && removed < this.count; i--) {
-        if (Game.drones[i].alive && Game.drones[i].state === 'orbit') {
+        if (Game.drones[i].alive && Game.drones[i].state === 'orbit' && Game.drones[i].caste === 'worker') {
           Game.particles.emit(Game.drones[i].x, Game.drones[i].y, 4, col, {speed:2,up:1,life:12,sz:2});
           Game.drones[i].alive = false;
           Game.drones.splice(i, 1);
@@ -1093,7 +1093,7 @@ const BreedMenu = {
       c.fillText(this.count, W/2, py+55);
       c.font = '8px monospace';
       c.fillStyle = this.emergency ? '#aa4444' : '#776633';
-      c.fillText(this.emergency ? 'of ' + this.maxCount + ' HP' : 'of ' + this.maxCount + ' drones', W/2, py+67);
+      c.fillText(this.emergency ? 'of ' + this.maxCount + ' HP' : 'of ' + this.maxCount + ' workers', W/2, py+67);
 
       // Arrows
       c.font = 'bold 12px monospace';
@@ -2997,11 +2997,24 @@ const Game = {
 
     Phys.moveX(q); Phys.moveY(q);
 
-    // === SWARM COMMAND (arrows steer a rally point; digits pick the fraction) ===
-    for(let n=1;n<=9;n++){
+    // === SWARM COMMAND ===
+    // 1-5 pick a fraction of the swarm; 6-0 commit an entire caste
+    for(let n=1;n<=5;n++){
       if(Input.pressed('Digit'+n)){
-        this.swarmDiv=n;
+        this.swarmSel={mode:'frac',div:n,caste:null};
         this.showPopup('SWARM COMMAND: '+(n===1?'THE WHOLE SWARM':'1/'+n+' OF THE SWARM'));
+        Sfx.play('menuMove');
+        break;
+      }
+    }
+    const CASTE_KEYS={Digit6:'soldier',Digit7:'nurse',Digit8:'forager',Digit9:'guard',Digit0:'worker'};
+    const CASTE_PLURAL={soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'};
+    for(const code in CASTE_KEYS){
+      if(Input.pressed(code)){
+        const cs=CASTE_KEYS[code];
+        this.swarmSel={mode:'caste',div:1,caste:cs};
+        const nAlive=this.drones.filter(d=>d.alive&&d.caste===cs).length;
+        this.showPopup('SWARM COMMAND: ALL '+CASTE_PLURAL[cs]+(nAlive?' ('+nAlive+')':' — NONE ALIVE'));
         Sfx.play('menuMove');
         break;
       }
@@ -3024,10 +3037,16 @@ const Game = {
       this.showPopup('THE SWARM RETURNS');
       Sfx.play('menuSel');
     }
-    // First K living drones answer the rally; the rest stay with the queen
+    // Who answers the rally: a fraction of the swarm, or an entire caste
     const aliveD=this.drones.filter(d=>d.alive);
-    const K=this.swarm.attached?0:Math.ceil(aliveD.length/this.swarmDiv);
-    aliveD.forEach((d,i)=>{d.station=(i<K)?this.swarm:null});
+    if(this.swarm.attached){
+      aliveD.forEach(d=>{d.station=null});
+    } else if(this.swarmSel.mode==='caste'){
+      aliveD.forEach(d=>{d.station=(d.caste===this.swarmSel.caste)?this.swarm:null});
+    } else {
+      const K=Math.ceil(aliveD.length/this.swarmSel.div);
+      aliveD.forEach((d,i)=>{d.station=(i<K)?this.swarm:null});
+    }
 
     // A nearby usable corpse claims the Space press (inject beats sting/harvest)
     let nearCorpse=null;
@@ -3179,14 +3198,18 @@ const Game = {
     this.pickups.forEach(p=>p.update());this.pickups=this.pickups.filter(p=>p.alive);
 
     // Corpse seeding (Space on a corpse — opens breed menu)
+    // Only WORKERS can be spent — specialists are a permanent investment
     if(!BreedMenu.active && nearCorpse && Input.attack()) {
-      const orbitCount = this.drones.filter(d=>d.alive&&d.state==='orbit').length;
-      if(orbitCount > 0) {
-        BreedMenu.open(nearCorpse, orbitCount, false);
+      const workerCount = this.drones.filter(d=>d.alive&&d.state==='orbit'&&d.caste==='worker').length;
+      if(workerCount > 0) {
+        BreedMenu.open(nearCorpse, workerCount, false);
         Bridge.vibrate(10);
       } else if(q.hp > 1) {
+        if(this.drones.some(d=>d.alive))this.showPopup('SPECIALISTS CANNOT BE SPENT — EMERGENCY INJECT');
         BreedMenu.open(nearCorpse, q.hp - 1, true);
         Bridge.vibrate(15);
+      } else {
+        this.showPopup('NO WORKERS TO SPEND');
       }
     }
 
@@ -3324,7 +3347,7 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:(()=>{const t={};this.drones.filter(d=>d.alive).forEach(d=>{t[d.caste||'worker']=(t[d.caste||'worker']||0)+1});return t})(),
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
-      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance, swarmDiv:this.swarmDiv||1,
+      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance, swarmSel:this.swarmSel||{mode:'frac',div:1,caste:null},
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
@@ -3449,8 +3472,11 @@ const Game = {
     // Enemy count bar
     const aliveEn = Game.enemies.filter(e=>e.alive).length;
     let waveText = aliveEn > 0 ? aliveEn + ' INVADERS REMAIN' : 'ROOM CLEAR';
+    const selBit=this.swarmSel&&this.swarmSel.mode==='caste'
+      ? ' · '+({soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'})[this.swarmSel.caste]
+      : (this.swarmSel&&this.swarmSel.div>1?' · 1/'+this.swarmSel.div:'');
     const stLabel=(STANCES[this.stance]||STANCES.defend).label
-      +(this.swarmDiv>1?' · 1/'+this.swarmDiv:'')
+      +selBit
       +(this.swarm&&!this.swarm.attached?' · RALLY':'');
     document.getElementById('waveBar').textContent='['+stLabel+']  '+(statText?'DRONES: '+statText+'  ':'') + waveText;
 
@@ -3800,7 +3826,7 @@ function startGame(save){
   Game.bossDefeated=false;
   Game.stance='defend';
   Game.swarm={x:0,y:0,attached:true};
-  Game.swarmDiv=1;
+  Game.swarmSel={mode:'frac',div:1,caste:null};
   // Royal Lineage bonuses apply to fresh runs (continues restore their own state)
   if(!save){
     DroneStats.count += 0.05*Lineage.lvl('yield');
@@ -3834,7 +3860,14 @@ function startGame(save){
       Game.bossDefeated=!!save.bossDefeated;
       if(save.diff&&Difficulty.DEFS[save.diff])Difficulty.set(save.diff);
       if(save.stance&&STANCES[save.stance])Game.stance=save.stance;
-      if(save.swarmDiv>=1&&save.swarmDiv<=9)Game.swarmDiv=save.swarmDiv|0;
+      if(save.swarmSel&&(save.swarmSel.mode==='frac'||save.swarmSel.mode==='caste')){
+        Game.swarmSel={mode:save.swarmSel.mode,
+          div:Math.min(5,Math.max(1,save.swarmSel.div|0||1)),
+          caste:Drone.CASTES[save.swarmSel.caste]?save.swarmSel.caste:null};
+        if(Game.swarmSel.mode==='caste'&&!Game.swarmSel.caste)Game.swarmSel={mode:'frac',div:1,caste:null};
+      } else if(save.swarmDiv>=1){  // legacy saves
+        Game.swarmSel={mode:'frac',div:Math.min(5,save.swarmDiv|0),caste:null};
+      }
       if(save.room&&Game.world.rooms[save.room]){
         Game.world.loadRoom(save.room);
         q.x=save.x;q.y=save.y;

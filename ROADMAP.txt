@@ -403,5 +403,13 @@ PROGRESS LOG
             commit hunted 2 distant enemies while home guard stayed,
             2 committed foragers autonomously harvested 20 tiles,
             toggle + recall + multi-squad all clean.
+2026-07-07  Squad tutorial + mixed starting swarm (player request):
+            fresh runs now hatch 16 workers + 2 each of soldier/nurse/
+            forager/guard so the tutorial can teach squads. Tutorial is
+            11 steps: adds caste-select (any caste counts — no softlock
+            if soldiers died), rally+commit with +, recall with −.
+            Progress dots now self-centre for any step count.
+            Verified in-browser: start tally 16/2/2/2/2, full squad arc
+            advances on real actions, banner clean at all 11 steps.
 
 ================================================================================

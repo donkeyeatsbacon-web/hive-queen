@@ -799,8 +799,11 @@ const Tutorial = {
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
     'PRESS SPACE ON A CORPSE — BREED THE FALLEN',
     'HOLD THE ARROW KEYS — SEND THE SWARM OUT',
-    'PRESS 2 — COMMAND HALF THE SWARM (1-5 SPLIT · 6-0 CASTE)',
-    'STEER THE SWARM ONTO THE QUEEN TO RECALL · V · C · TAB'
+    'PRESS 2 — COMMAND HALF THE SWARM (1-5 SPLITS)',
+    'PRESS 6 — SELECT YOUR SOLDIERS (7-0: OTHER CASTES)',
+    'RALLY THEM OUT (ARROWS) · PRESS + TO COMMIT THE SQUAD',
+    'THE SQUAD ACTS ON ITS OWN — PRESS − TO RECALL IT',
+    'STEER THE SWARM ONTO THE QUEEN TO REJOIN · V · C · TAB'
   ],
   start() {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
@@ -829,7 +832,10 @@ const Tutorial = {
       case 4: if(this.breedConfirmed) this._advance(); break;
       case 5: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
       case 6: if(Game.swarmSel&&Game.swarmSel.div===2) this._advance(); break;
-      case 7: if(++this.timer>420) this._advance(); break;
+      case 7: if(Game.swarmSel&&Game.swarmSel.caste) this._advance(); break;   // any caste counts — no softlock if soldiers died
+      case 8: if(Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;
+      case 9: if(!Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;  // − or room change
+      case 10: if(++this.timer>420) this._advance(); break;
     }
   },
   draw(c) {
@@ -844,10 +850,11 @@ const Tutorial = {
     c.font='bold 7px monospace';c.textAlign='center';
     c.fillStyle=`rgba(221,170,0,${pulse})`;
     c.fillText(txt,C.VIEW_W/2,34);
-    // progress dots
+    // progress dots (centred for any step count)
+    const dotsW=this.STEPS.length*6-3;
     for(let i=0;i<this.STEPS.length;i++){
       c.fillStyle=i<this.step?'#8a6a28':i===this.step?`rgba(221,170,0,${pulse})`:'#3a3018';
-      c.fillRect(C.VIEW_W/2-18+i*6,40,3,3);
+      c.fillRect(C.VIEW_W/2-dotsW/2+i*6,40,3,3);
     }
     c.restore();
   }
@@ -2920,8 +2927,9 @@ const Game = {
 
   init() {
     buildRooms();
-    // Start with 24 drones (doubled — Queen begins better-defended)
-    for(let i=0;i<24;i++) this.drones.push(new Drone(this.queen));
+    // Starting brood: mostly workers, plus a taste of every specialist caste
+    const mix=[['worker',16],['soldier',2],['nurse',2],['forager',2],['guard',2]];
+    mix.forEach(([ck,n])=>{for(let i=0;i<n;i++)this.drones.push(new Drone(this.queen,ck))});
     this.world.loadRoom('0,0');
     document.getElementById('hud').style.display='flex';
     document.getElementById('waveBar').style.display='block';

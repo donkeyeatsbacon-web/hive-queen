@@ -7,15 +7,25 @@ A top-down minimalist action-roguelike hive defense game. You are **The Queen** 
 ```
 hive-queen/
 ├── hive_queen.html              # Complete playable game (single HTML file)
-├── cpp/
+├── ROADMAP.txt                  # Expansion & improvement roadmap
+└── README.md
+```
+
+### Planned: Native C++/Android port (not yet implemented)
+
+A native port is on the roadmap (item 5.6) but has **not been started** — none of
+the files below exist in the repo yet. The intended layout:
+
+```
+hive-queen/
+├── cpp/                         # PLANNED — does not exist yet
 │   ├── CMakeLists.txt           # Android NDK build config
 │   ├── include/hive_queen.h     # Core types, interfaces, constants
 │   └── src/
 │       ├── entities.cpp         # Entity classes + particle system
 │       ├── game.cpp             # Main loop, physics, world
 │       └── android_bridge.cpp   # JNI bridge for Android
-├── android/GameActivity.kt      # Android Activity (WebView + Native modes)
-└── README.md
+└── android/GameActivity.kt      # PLANNED — Android Activity (WebView + Native)
 ```
 
 ## Controls
@@ -156,8 +166,12 @@ Breeding takes ~4 seconds (240 frames). The corpse visually fades during incubat
 
 ## Quick Start
 
-**Browser:** Open `hive_queen.html` in any browser.
+**Browser:** Open `hive_queen.html` in any browser. This is the only supported
+way to play today.
 
-**Android Studio (WebView):** Copy `hive_queen.html` to `assets/`, use `WebViewGameActivity` as launcher. Set orientation to landscape.
+**Android (planned, not yet implemented):** A native C++/Android port is on the
+roadmap (item 5.6) but has not been built. The `cpp/` and `android/` sources it
+would require do not exist yet. The intended flows once the port lands:
 
-**Android Studio (NDK):** Copy `cpp/` to `src/main/cpp/`, implement `AndroidRenderer` for your graphics API, use `NativeGameActivity`.
+- **Android Studio (WebView):** Copy `hive_queen.html` to `assets/`, use `WebViewGameActivity` as launcher. Set orientation to landscape.
+- **Android Studio (NDK):** Copy `cpp/` to `src/main/cpp/`, implement `AndroidRenderer` for your graphics API, use `NativeGameActivity`.

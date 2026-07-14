@@ -820,14 +820,51 @@ const Difficulty = {
 Difficulty.load();
 
 // ======================== TUTORIAL (first run only) ========================
+// Two phases: 'cards' — a frozen showcase that zooms in on each caste and
+// explains the worker-driven upgrade economy — then 'steps', the hands-on
+// prompts that advance on the player's real actions.
 const Tutorial = {
-  active:false, step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false,
+  active:false, phase:'cards', cardIdx:0, cardT:0,
+  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false,
+  CARDS:[
+    {kind:'caste', caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
+      'Fights alongside the swarm.',
+      'The ONLY caste you can SPEND on',
+      'upgrades — or eat to heal.',
+      'Breed these in bulk.']},
+    {kind:'caste', caste:'soldier', name:'SOLDIER', role:'shock trooper', lines:[
+      '2x attack damage, +1 HP.',
+      'Charges in ahead of the swarm.',
+      "Refuses to be eaten.",
+      'Permanent — cannot be spent.']},
+    {kind:'caste', caste:'nurse',   name:'NURSE',   role:'field medic', lines:[
+      'Does not fight.',
+      'Slowly heals the queen —',
+      'more nurses heal faster.',
+      'Permanent — cannot be spent.']},
+    {kind:'caste', caste:'forager', name:'FORAGER', role:'gatherer', lines:[
+      'Does not fight.',
+      'Auto-harvests nearby honey',
+      'and royal jelly for you.',
+      'Permanent — cannot be spent.']},
+    {kind:'caste', caste:'guard',   name:'GUARD',   role:'bodyguard', lines:[
+      'Wide orbit shield, +1 HP.',
+      'Intercepts threats first,',
+      'guarding the queen.',
+      'Permanent — cannot be spent.']},
+    {kind:'upgrade', name:'THE BREED MENU', role:'how the hive grows stronger', lines:[
+      'Slain enemies leave a CORPSE.',
+      'Stand on it and press SPACE.',
+      'SPEND WORKERS to permanently upgrade',
+      'a stat (+1% each) — or breed new drones.',
+      'Only workers can be spent. Specialists are forever.']}
+  ],
   STEPS:[
     'MOVE YOUR QUEEN WITH W A S D',
     'PRESS SPACE TO STING',
     'STAND ON A GLOWING COMB · PRESS SPACE TO HARVEST',
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
-    'PRESS SPACE ON A CORPSE — SPEND WORKERS TO BREED',
+    'PRESS SPACE ON A CORPSE — SPEND WORKERS TO UPGRADE',
     'ONLY WORKERS CAN BE SPENT — GUARD YOUR SPECIALISTS',
     'HOLD THE ARROW KEYS — SEND THE SWARM OUT',
     'PRESS 2 — COMMAND HALF THE SWARM (1-5 SPLITS)',
@@ -836,10 +873,13 @@ const Tutorial = {
     'THE SQUAD ACTS ON ITS OWN — PRESS − TO RECALL IT',
     'STEER THE SWARM ONTO THE QUEEN TO REJOIN · V · C · TAB'
   ],
+  _mm(show){ const mm=document.getElementById('minimap'); if(mm)mm.style.display=show?'':'none'; },
   start() {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
-    this.active=true; this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false;
+    this.active=true; this.phase='cards'; this.cardIdx=0; this.cardT=0;
+    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false;
     this._lx=Game.queen.x; this._ly=Game.queen.y;
+    this._mm(false);  // keep the showcase clean
   },
   complete() {
     this.active=false;
@@ -847,9 +887,24 @@ const Tutorial = {
     Game.showPopup('THE HIVE IS YOURS, MY QUEEN');
     Sfx.play('fanfare');
   },
+  _nextCard() {
+    this.cardIdx++; this.cardT=0; Sfx.play('menuSel');
+    if(this.cardIdx>=this.CARDS.length){
+      this.phase='steps'; this.step=0; this.timer=0; this.moved=0;
+      this._lx=Game.queen.x; this._ly=Game.queen.y;
+      this._mm(true);
+    }
+  },
   _advance() { this.step++; this.timer=0; Sfx.play('menuSel'); if(this.step>=this.STEPS.length) this.complete() },
   update() {
     if(!this.active) return;
+    if(this.phase==='cards') {
+      this.cardT++;
+      const ready=this.cardT>18;
+      if(ready&&(Input.pressed('Space')||Input.pressed('KeyX')||Input.pressed('KeyZ')||Input.pressed('Enter')||Input.pressed('KeyE'))) this._nextCard();
+      else if(this.cardT>360) this._nextCard();   // auto-advance after ~6s
+      return;
+    }
     const q=Game.queen, s=Game.stats||{};
     switch(this.step) {
       case 0:
@@ -870,8 +925,55 @@ const Tutorial = {
       case 11: if(++this.timer>420) this._advance(); break;
     }
   },
+  // Fake drone used to render a caste sprite large on the showcase cards
+  _spr(c, caste, cx, cy, sc) {
+    c.save(); c.imageSmoothingEnabled=false;
+    c.translate(cx,cy); c.scale(sc,sc);
+    Spr.drone(c,{alive:true,x:-2,y:-1.5,frame:this.cardT,state:'orbit',caste:caste,committed:false,buffMul:1});
+    c.restore();
+  },
+  _drawCard(c) {
+    const card=this.CARDS[this.cardIdx]; if(!card) return;
+    const col=card.caste?((Drone.CASTES[card.caste]||{}).col||'#ddaa00'):'#ddaa00';
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,this.cardT/16);
+    const pulse=Math.sin(this.cardT*0.12)*0.3+0.7;
+    c.save();
+    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.textAlign='center';
+    c.font='7px monospace'; c.fillStyle='#886622';
+    c.fillText((card.kind==='upgrade'?'HOW UPGRADES WORK':'MEET YOUR SWARM')+'    '+(this.cardIdx+1)+' / '+this.CARDS.length, cx, 15);
+    // caste-colour halo behind the sprite
+    c.globalAlpha=0.16*ease; c.fillStyle=col;
+    c.beginPath(); c.arc(cx,72,36,0,Math.PI*2); c.fill();
+    c.globalAlpha=0.45*ease; c.strokeStyle=col; c.lineWidth=1;
+    c.beginPath(); c.arc(cx,72,32,0,Math.PI*2); c.stroke();
+    c.globalAlpha=1;
+    if(card.kind==='upgrade') {
+      // worker  →  a rising stat: the whole point, drawn
+      this._spr(c,'worker',cx-38,72,7*(0.5+0.5*ease));
+      c.fillStyle='#ddaa00'; c.font='bold 14px monospace'; c.fillText('→',cx,78);
+      for(let i=0;i<3;i++){ c.fillStyle='rgba(255,205,60,'+((0.5+i*0.2)*ease).toFixed(2)+')'; const bh=5+i*7; c.fillRect(cx+22+i*9, 80-bh, 6, bh); }
+    } else {
+      this._spr(c,card.caste,cx,72,9*(0.5+0.5*ease));
+    }
+    c.fillStyle=col; c.font='bold 12px monospace'; c.fillText(card.name, cx, 116);
+    c.fillStyle='#aa8855'; c.font='7px monospace'; c.fillText(card.role, cx, 128);
+    c.fillStyle='#ccb488'; c.font='7px monospace';
+    let ly=146; for(const ln of card.lines){ c.fillText(ln, cx, ly); ly+=11; }
+    if(this.cardT>18){
+      c.fillStyle='rgba(221,170,0,'+pulse.toFixed(2)+')'; c.font='bold 7px monospace';
+      c.fillText(this.cardIdx>=this.CARDS.length-1?'SPACE — ENTER THE HIVE':'SPACE — NEXT', cx, H-14);
+    }
+    const dw=this.CARDS.length*6-3;
+    for(let i=0;i<this.CARDS.length;i++){
+      c.fillStyle=i<this.cardIdx?col:i===this.cardIdx?'rgba(221,170,0,'+pulse.toFixed(2)+')':'#3a3018';
+      c.fillRect(cx-dw/2+i*6,H-8,3,3);
+    }
+    c.restore();
+  },
   draw(c) {
-    if(!this.active) return;
+    if(!this.active||this.phase==='cards') return;   // cards render on top of the HUD, drawn separately
     const txt=this.STEPS[this.step];
     const pulse=Math.sin(Game.gameFrame*0.08)*0.25+0.75;
     c.save();
@@ -3081,6 +3183,13 @@ const Game = {
       Input.flush();
       return;
     }
+    // Tutorial caste/upgrade showcase freezes the hive until the player pages through it
+    if(Tutorial.active&&Tutorial.phase==='cards'){
+      Tutorial.update();
+      Input.flush();
+      if(this.popupTimer>0)this.popupTimer--;
+      return;
+    }
     if(this.hitStop>0){this.hitStop--;return}  // brief freeze on big hits
     this.gameFrame++;
     if(this.stats)this.stats.frames++;
@@ -3922,6 +4031,9 @@ const Game = {
 
     // Minimap
     this._drawMinimap();
+
+    // Tutorial caste/upgrade showcase — drawn last so it sits above the HUD
+    if(Tutorial.active&&Tutorial.phase==='cards') Tutorial._drawCard(c);
   },
 
   _drawMinimap() {

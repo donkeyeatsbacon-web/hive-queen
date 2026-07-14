@@ -151,7 +151,9 @@ const C = {
   get VIEW_H() { return this.ROOM_H * this.TILE },
   MOVE_SPEED: 2.2, FRICTION: 0.82,
   INVINCIBLE_TIME: 50, KNOCKBACK: 3.5,
-  DRONE_CAP: 60,
+  DRONE_CAP: 100,
+  OVERFLOW_BUFF: 2,      // each drone bred past the cap doubles a living drone of its caste
+  OVERFLOW_BUFF_MAX: 8,  // a single drone can absorb at most this many-fold (3 doublings)
   COLORS: {
     queen: '#ddaa00', queenLight: '#ffee44', queenDark: '#aa7700',
     hive: '#8a6a20', hiveDark: '#5a4010', hiveLight: '#c09a30',
@@ -751,6 +753,15 @@ const Spr = {
     // Tiny thruster glow
     c.fillStyle=`rgba(0,150,255,${0.15+Math.sin(d.frame*0.3)*0.1})`;
     c.fillRect(d.x+1, d.y+3, 2, 1);
+    // Overflow-buffed drones wear a pulsing gold aura — brighter the more they've absorbed
+    if((d.buffMul||1)>1){
+      const lv=Math.min(3,Math.round(Math.log2(d.buffMul)));  // 1 (x2) .. 3 (x8)
+      c.strokeStyle=`rgba(255,205,50,${0.2+lv*0.18+pulse*0.15})`; c.lineWidth=0.5;
+      c.strokeRect(d.x-1.5, d.y-1.5, 7, 6);
+      c.fillStyle=`rgba(255,228,120,${0.25+pulse*0.2})`;
+      c.fillRect(d.x-1,d.y-1,1,1); c.fillRect(d.x+4,d.y-1,1,1);
+      c.fillRect(d.x-1,d.y+3,1,1); c.fillRect(d.x+4,d.y+3,1,1);
+    }
     // Committed squads fly a little gold pennant
     if(d.committed){c.fillStyle='#ffaa00';c.fillRect(d.x+1,d.y-3,2,2)}
   }
@@ -816,7 +827,8 @@ const Tutorial = {
     'PRESS SPACE TO STING',
     'STAND ON A GLOWING COMB · PRESS SPACE TO HARVEST',
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
-    'PRESS SPACE ON A CORPSE — BREED THE FALLEN',
+    'PRESS SPACE ON A CORPSE — SPEND WORKERS TO BREED',
+    'ONLY WORKERS CAN BE SPENT — GUARD YOUR SPECIALISTS',
     'HOLD THE ARROW KEYS — SEND THE SWARM OUT',
     'PRESS 2 — COMMAND HALF THE SWARM (1-5 SPLITS)',
     'PRESS 6 — SELECT YOUR SOLDIERS (7-0: OTHER CASTES)',
@@ -849,12 +861,13 @@ const Tutorial = {
       case 2: if((s.honey||0)>0||(s.jelly||0)>0) this._advance(); break;
       case 3: if((s.kills||0)>0) this._advance(); break;
       case 4: if(this.breedConfirmed) this._advance(); break;
-      case 5: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
-      case 6: if(Game.swarmSel&&Game.swarmSel.div===2) this._advance(); break;
-      case 7: if(Game.swarmSel&&Game.swarmSel.caste) this._advance(); break;   // any caste counts — no softlock if soldiers died
-      case 8: if(Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;
-      case 9: if(!Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;  // − or room change
-      case 10: if(++this.timer>420) this._advance(); break;
+      case 5: if(++this.timer>300) this._advance(); break;   // hold on the worker lesson (~5s)
+      case 6: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
+      case 7: if(Game.swarmSel&&Game.swarmSel.div===2) this._advance(); break;
+      case 8: if(Game.swarmSel&&Game.swarmSel.caste) this._advance(); break;   // any caste counts — no softlock if soldiers died
+      case 9: if(Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;
+      case 10: if(!Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;  // − or room change
+      case 11: if(++this.timer>420) this._advance(); break;
     }
   },
   draw(c) {
@@ -1158,8 +1171,14 @@ const BreedMenu = {
       c.font = '7px monospace';
       if (isRegen) {
         const out = this.regenOut(this.count);
-        c.fillStyle = '#4f4';
-        c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' drones') + '  \u2192  +' + out + ' new drones', W/2, py+82);
+        const capRoom = Math.max(0, C.DRONE_CAP - Game.drones.length);
+        if (out > capRoom) {
+          c.fillStyle = '#fd4';
+          c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' workers') + '  \u2192  +' + capRoom + ' new  (' + (out-capRoom) + ' \u2192 x' + C.OVERFLOW_BUFF + ' BUFF)', W/2, py+82);
+        } else {
+          c.fillStyle = '#4f4';
+          c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' workers') + '  \u2192  +' + out + ' new drones', W/2, py+82);
+        }
       } else {
         const pvMul = (this.corpse&&this.corpse.elite)?1.5:1;
         const returnHalf = Math.floor(this.count * Math.min(0.9, DroneStats.count/2) * pvMul);
@@ -1184,7 +1203,11 @@ const BreedMenu = {
       c.fillText('CHOOSE CASTE', W/2, py+14);
       c.fillStyle = '#887744';
       c.font = '7px monospace';
-      c.fillText('breeding ' + this.regenOut(this.count) + ' drones as...', W/2, py+24);
+      const cOut = this.regenOut(this.count);
+      const cRoom = Math.max(0, C.DRONE_CAP - Game.drones.length);
+      c.fillText(cOut > cRoom
+        ? 'breeding ' + cRoom + ' + ' + (cOut-cRoom) + ' surplus (x' + C.OVERFLOW_BUFF + ' buff) as...'
+        : 'breeding ' + cOut + ' drones as...', W/2, py+24);
       for (let i = 0; i < 5; i++) {
         const sy = py + 38 + i * 22;
         const sel = i === this.casteIdx;
@@ -1235,6 +1258,7 @@ class Drone {
     this.attackTarget = null; this.burrowTarget = null; this.forageTarget = null;
     this.forageCd = 0; this.station = null;
     this.committed = false; this.commitX = 0; this.commitY = 0;
+    this.buffMul = 1;  // temporary overflow-buff multiplier; dies with the drone, never persisted
     this.state = 'orbit';
   }
   update(enemies, corpses) {
@@ -1327,7 +1351,7 @@ class Drone {
     this.x+=(tx-this.x)*0.1; this.y+=(ty-this.y)*0.1;
   }
   takeDamage(dmg) {
-    const reduced = Math.max(1, Math.round(dmg / DroneStats.droneDef));
+    const reduced = Math.max(1, Math.round(dmg / (DroneStats.droneDef * (this.buffMul||1))));
     this.hp -= reduced;
     if (this.hp <= 0) { this.alive = false; return true; }
     return false;
@@ -3279,15 +3303,22 @@ const Game = {
     // Breeding burst
     for(const c of this.corpses) {
       if(c.breeding&&c.breedTimer>240&&c.alive) {
-        const spawned=Math.min(c.dronesInside,C.DRONE_CAP-this.drones.length);
+        const spawned=Math.max(0,Math.min(c.dronesInside,C.DRONE_CAP-this.drones.length));
         for(let i=0;i<spawned;i++){
           const nd=new Drone(q,c.casteOut);nd.x=c.x+8+(Math.random()-0.5)*12;nd.y=c.y+8+(Math.random()-0.5)*8;
           this.drones.push(nd);
         }
-        if(this.stats)this.stats.bred+=Math.max(0,spawned);
+        if(this.stats)this.stats.bred+=spawned;
         this.particles.emit(c.x+8,c.y+8,15,C.COLORS.honey,{speed:4,up:3,life:25,sz:2});
         this.particles.emit(c.x+8,c.y+8,8,C.COLORS.queenLight,{speed:2,up:1,life:15,sz:1});
         Bridge.vibrate(20); Sfx.play('hatch'); c.alive=false;
+        // Surplus past the cap empowers the living swarm instead of vanishing
+        const overflow=c.dronesInside-spawned;
+        if(overflow>0){
+          const buffed=this.applyOverflowBuff(c.casteOut||'worker',overflow);
+          if(buffed>0) this.showPopup('SWARM FULL ('+C.DRONE_CAP+') — '+buffed+' SURPLUS EMPOWERED THE HIVE (x'+C.OVERFLOW_BUFF+')');
+          else this.showPopup('SWARM FULL ('+C.DRONE_CAP+') — SURPLUS LOST, DRONES ALREADY MAXED');
+        }
       }
     }
 
@@ -3300,7 +3331,7 @@ const Game = {
         if(!d.alive||d.state!=='attack') return;
         if(Phys.overlap(d.getBounds(),e.getBounds())) {
           const casteMul = (Drone.CASTES[d.caste]||{atkMul:1}).atkMul || 1;
-          const droneDmg = Math.max(1, Math.round(DroneStats.droneAtk * casteMul));
+          const droneDmg = Math.max(1, Math.round(DroneStats.droneAtk * casteMul * (d.buffMul||1)));
           d.takeDamage(1);
           if(e.hit(droneDmg)){
             e.aggro=true;
@@ -3400,10 +3431,18 @@ const Game = {
       this.showPopup('+1 DRONE  '+(this.royalJelly>0?'\ud83d\udc8e'+this.royalJelly+' LEFT':'(NO JELLY LEFT)'));
       Bridge.vibrate(12);Sfx.play('hatch');
       if(this.stats)this.stats.bred++;
+    } else if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly>0&&this.drones.length>=C.DRONE_CAP) {
+      // At the cap the jelly still isn't wasted — it doubles a living worker
+      const buffed=this.applyOverflowBuff('worker',1);
+      if(buffed>0){
+        this.royalJelly--;
+        this.showPopup('SWARM FULL ('+C.DRONE_CAP+') — DRONE EMPOWERED (x'+C.OVERFLOW_BUFF+')');
+        Bridge.vibrate(12);Sfx.play('hatch');
+      } else {
+        this.showPopup('SWARM FULL — EVERY DRONE ALREADY MAXED');
+      }
     } else if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly<=0) {
       this.showPopup('NO ROYAL JELLY');
-    } else if(Input.regenDrone()&&!BreedMenu.active&&this.drones.length>=C.DRONE_CAP) {
-      this.showPopup('SWARM AT CAPACITY');
     }
 
     // Pheromone stance (Tab): DEFEND → HUNT → HARVEST
@@ -3513,6 +3552,29 @@ const Game = {
 
   addFloat(x,y,txt,col) {
     (this.floats||(this.floats=[])).push({x,y,txt:String(txt),col,life:38,vy:-0.7});
+  },
+
+  // Drones bred past the cap can't hatch, so their vigour pours into the living
+  // swarm instead: each surplus drone doubles a living drone of the same caste
+  // (least-buffed first, up to OVERFLOW_BUFF_MAX). Temporary — the buff lives on
+  // the drone object, is never saved, and dies when that drone dies.
+  applyOverflowBuff(caste, n) {
+    if(n<=0) return 0;
+    const eligible = d => d.alive && (d.buffMul||1) < C.OVERFLOW_BUFF_MAX;
+    let pool = this.drones.filter(d => eligible(d) && d.caste===caste);
+    if(!pool.length) pool = this.drones.filter(eligible);  // fall back to any living drone
+    if(!pool.length) return 0;
+    let applied=0;
+    for(let i=0;i<n;i++){
+      pool.sort((a,b)=>(a.buffMul||1)-(b.buffMul||1));
+      const d=pool[0];
+      d.buffMul=(d.buffMul||1)*C.OVERFLOW_BUFF;
+      d.hp=Math.max(1,Math.round(d.hp*C.OVERFLOW_BUFF));
+      this.particles.emit(d.x,d.y,6,'#ffdd44',{speed:2,up:1,life:16,sz:2});
+      applied++;
+      if((d.buffMul||1)>=C.OVERFLOW_BUFF_MAX){ pool.shift(); if(!pool.length) break }
+    }
+    return applied;
   },
 
   // All queen damage funnels through here so the Jelly Shell covers every source.

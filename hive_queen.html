@@ -25,8 +25,8 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
 #titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
 #titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
-#escMenu,#gameOver,#victory,#lineage{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
-#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible{display:flex}
+#escMenu,#gameOver,#victory,#lineage,#bestiary{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible,#bestiary.visible{display:flex}
 #escMenu .menu-title,#gameOver .menu-title,#victory .menu-title,#lineage .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
 #escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
 #escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}

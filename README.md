@@ -1,6 +1,8 @@
 # HIVE QUEEN — Defend the Colony
 
-A top-down minimalist action-roguelike hive defense game. You are **The Queen** — a cybernetic hive mother who commands drone swarms, breeds reinforcements from fallen intruders, upgrades her colony's stats, and defends her hive's resources against realistic bee threats.
+A top-down minimalist action-roguelike hive defense game. You are **The Queen** — a cybernetic hive mother who commands drone swarms, breeds reinforcements from fallen intruders, upgrades her colony's stats, and defends her hive's resources against realistic bee threats across an 18-room hive, all the way to a multi-phase Hornet Queen boss.
+
+Beyond the core loop, the game now includes drone **castes**, a **squad command** system (rally, split, and commit autonomous groups), **pheromone stances**, procedural **sound and music**, **save/continue**, a **game-over screen**, three **difficulty modes**, **Royal Lineage** meta-progression between runs, and a first-run **tutorial**.
 
 ## Project Structure
 

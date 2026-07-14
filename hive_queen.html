@@ -1772,6 +1772,9 @@ const Bird = {
   state:'idle', timer:600, x:0, y:0,
   reset() { this.state='idle'; this.timer=480+((Math.random()*480)|0) },
   update() {
+    // The bee-eaters only move in once the Hornet Queen has fallen —
+    // a late-game threat for the open-air rooms, not an early hazard
+    if(!Game.bossDefeated){ if(this.state!=='idle')this.reset(); return }
     if(this.ROOMS.indexOf(Game.world.curKey)<0){ if(this.state!=='idle')this.reset(); return }
     const q=Game.queen;
     if(this.state==='idle'){

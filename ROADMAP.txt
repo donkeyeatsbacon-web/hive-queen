@@ -432,5 +432,12 @@ PROGRESS LOG
             escaped robbers return for more. Verified: 3 killed in
             Honey Stores stayed gone across re-entry and continue,
             fresh run restores the full roster.
+2026-07-07  Bee-eater gated to late game (player request): the bird is
+            dormant until bossDefeated — post-victory, the open-air
+            rooms become predator territory. Verified both sides of
+            the gate (400 forced-timer frames pre-boss: idle only;
+            post-boss: full telegraph/dive cycle). Future: consider
+            buffing it when it debuts (bigger threat), per the
+            original intent.
 
 ================================================================================

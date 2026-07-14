@@ -418,5 +418,12 @@ PROGRESS LOG
             portal walk with a committed squad left behind: arrived in
             -1,0 with 0 committed, all drones within 60px of the
             queen, popup shown.
+2026-07-07  Text legibility (player feedback): canvas now renders at 2x
+            internal resolution (704x480) with a 2x context transform —
+            all coordinates stay in 352x240 logical units, sprites stay
+            pixel-crisp, but canvas text rasterizes at double detail.
+            HUD bar 9->12px, popup 10->13px. Verified: 704x480 internal,
+            unchanged on-screen size, all text-heavy overlays draw
+            clean, screenshot confirms readable HUD.
 
 ================================================================================

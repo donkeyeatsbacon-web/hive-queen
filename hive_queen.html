@@ -932,6 +932,71 @@ const Cinematic = {
     ];
     let ly=134; for(const ln of lines){ c.fillText(ln, cx, ly); ly+=11; }
     c.restore();
+  },
+  // Shared resource-showcase card: a big pulsing honeycomb/jelly hex + blurb
+  _resourceCard(c, t, opts){
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,t/16), br=1+0.05*Math.sin(t*0.09);
+    c.save();
+    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#886622';
+    c.fillText('KNOW YOUR RESOURCES', cx, 22);
+    c.save(); c.translate(cx,74); c.scale(br,br);
+    Spr._hex(c,0,0,26*ease); c.fillStyle=opts.fill; c.fill();
+    Spr._hex(c,0,0,26*ease); c.strokeStyle=opts.dark; c.lineWidth=2; c.stroke();
+    Spr._hex(c,0,0,14*ease); c.strokeStyle=opts.light; c.lineWidth=1; c.stroke();
+    c.restore();
+    c.fillStyle=opts.light; c.font='bold 12px monospace'; c.fillText(opts.name, cx, 118);
+    c.fillStyle='#aa8855'; c.font='7px monospace'; c.fillText(opts.role, cx, 130);
+    c.fillStyle='#ccb488'; c.font='7px monospace';
+    let ly=148; for(const ln of opts.lines){ c.fillText(ln, cx, ly); ly+=11; }
+    c.restore();
+  },
+  drawHoneyCard(c, t){
+    this._resourceCard(c, t, {name:'HONEYCOMB', role:'the hive’s food store', fill:'#e0a020', dark:'#8a5810', light:'#ffcc44', lines:[
+      'Harvesting honey also HEALS you 1 HP.',
+      'It feeds and grows your colony.',
+      'Enemies will RAID your comb —',
+      'guard your stores or lose them.']});
+  },
+  drawJellyCard(c, t){
+    this._resourceCard(c, t, {name:'ROYAL JELLY', role:'precious hive currency', fill:'#9a4ecc', dark:'#5a2a80', light:'#cc88ff', lines:[
+      'Press V — spend 1 to breed a drone.',
+      'Press C — spend 3 for a JELLY SHELL',
+      'that blocks the next 2 hits.',
+      'Rare: harvest and spend it wisely.']});
+  },
+  drawConsumeCard(c, t){
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,t/16);
+    c.save();
+    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#448899';
+    c.fillText('CONSUME A DRONE', cx, 22);
+    // drone  →  a heart that pops in
+    Tutorial._spr(c, 'worker', cx-36, 74, 8*(0.5+0.5*ease), t);
+    c.fillStyle='#66aacc'; c.font='bold 14px monospace'; c.fillText('→', cx, 79);
+    const he=Math.max(0, Math.min(1,(t-24)/16));
+    if(he>0){
+      const s=12*he, hx=cx+34, hy=74;
+      c.fillStyle='#ff4455';
+      c.beginPath();
+      c.moveTo(hx, hy+s*0.9);
+      c.bezierCurveTo(hx-s, hy-s*0.4, hx-s*0.5, hy-s, hx, hy-s*0.3);
+      c.bezierCurveTo(hx+s*0.5, hy-s, hx+s, hy-s*0.4, hx, hy+s*0.9);
+      c.fill();
+      if(he>0.6){ c.fillStyle='#44ff88'; c.font='bold 8px monospace'; c.fillText('+1 HP', hx, hy+22); }
+    }
+    c.fillStyle='#88bbcc'; c.font='bold 12px monospace'; c.fillText('EAT TO HEAL', cx, 118);
+    c.fillStyle='#ccb488'; c.font='7px monospace';
+    const lines=[
+      'Press X to eat a drone: heal 1 HP.',
+      'At full health, gain +1 MAX HP instead.',
+      'You choose which caste to spend —',
+      'but SOLDIERS refuse to be eaten.'
+    ];
+    let ly=134; for(const ln of lines){ c.fillText(ln, cx, ly); ly+=11; }
+    c.restore();
   }
 };
 
@@ -940,7 +1005,7 @@ const Cinematic = {
 // hands-on 'steps' that advance on the player's real actions.
 const Tutorial = {
   active:false, phase:'intro',
-  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false,
+  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false, consumed:false,
   CASTE_CARDS:[
     {caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
       'Fights alongside the swarm.',
@@ -975,6 +1040,7 @@ const Tutorial = {
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
     'PRESS SPACE ON A CORPSE — SPEND WORKERS TO UPGRADE',
     'ONLY WORKERS CAN BE SPENT — GUARD YOUR SPECIALISTS',
+    'PRESS X TO EAT A DRONE — PICK A CASTE, GAIN A HEART',
     'HOLD THE ARROW KEYS — SEND THE SWARM OUT',
     'PRESS 2 — COMMAND HALF THE SWARM (1-5 SPLITS)',
     'PRESS 6 — SELECT YOUR SOLDIERS (7-0: OTHER CASTES)',
@@ -985,7 +1051,7 @@ const Tutorial = {
   start() {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
     this.active=true; this.phase='intro';
-    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false;
+    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false; this.consumed=false;
     const cards=this.CASTE_CARDS.map(cd=>({dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCasteCard(c,cd,t)}));
     Cinematic.play(cards, skipped=>{ if(!skipped) this._beginSteps(); });
   },
@@ -1021,12 +1087,17 @@ const Tutorial = {
       case 3: if((s.kills||0)>0) this._advance(); break;
       case 4: if(this.breedConfirmed) this._advance(); break;
       case 5: if(++this.timer>300) this._advance(); break;   // hold on the worker lesson (~5s)
-      case 6: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
-      case 7: if(Game.swarmSel&&Game.swarmSel.div===2) this._advance(); break;
-      case 8: if(Game.swarmSel&&Game.swarmSel.caste) this._advance(); break;   // any caste counts — no softlock if soldiers died
-      case 9: if(Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;
-      case 10: if(!Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;  // − or room change
-      case 11: if(++this.timer>420) this._advance(); break;
+      case 6: {  // eat a drone — advance when done, or skip if nothing edible is around
+        const canEat=Game.drones.some(d=>d.alive&&d.state==='orbit'&&d.caste!=='soldier');
+        if(this.consumed || (!canEat && ++this.timer>120)) this._advance();
+        break;
+      }
+      case 7: if(Game.swarm&&!Game.swarm.attached&&++this.timer>40) this._advance(); break;
+      case 8: if(Game.swarmSel&&Game.swarmSel.div===2) this._advance(); break;
+      case 9: if(Game.swarmSel&&Game.swarmSel.caste) this._advance(); break;   // any caste counts — no softlock if soldiers died
+      case 10: if(Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;
+      case 11: if(!Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;  // − or room change
+      case 12: if(++this.timer>420) this._advance(); break;
     }
   },
   draw(c) {
@@ -1453,6 +1524,47 @@ const BreedMenu = {
         : 'COST: spends WORKERS now · ~'+retPct+'% return after hatching', W/2, by+25);
     }
     c.textAlign = 'center';
+  }
+};
+
+// ======================== CONSUME MENU ========================
+// Popped when the queen eats a drone: pick which available caste to spend.
+// Soldiers are never listed (they refuse to be eaten).
+const ConsumeMenu = {
+  active:false, castes:[], idx:0,
+  open(castes){ this.active=true; this.castes=castes.slice(); this.idx=0; Sfx.play('menuOpen'); },
+  close(){ this.active=false; },
+  handleInput(){
+    if(!this.active) return;
+    if(Input.pressed('ArrowUp')||Input.pressed('KeyW')){ this.idx=(this.idx-1+this.castes.length)%this.castes.length; Sfx.play('menuMove'); }
+    else if(Input.pressed('ArrowDown')||Input.pressed('KeyS')){ this.idx=(this.idx+1)%this.castes.length; Sfx.play('menuMove'); }
+    else if(Input.pressed('Escape')){ this.close(); Sfx.play('menuMove'); }
+    else if(Input.pressed('KeyX')||Input.pressed('KeyZ')||Input.pressed('Space')||Input.pressed('Enter')){
+      const ck=this.castes[this.idx]; this.close(); Game.consumeDrone(ck);
+    }
+  },
+  draw(c){
+    if(!this.active) return;
+    const W=C.VIEW_W, H=C.VIEW_H, rows=this.castes.length;
+    c.fillStyle='rgba(5,4,2,0.72)'; c.fillRect(0,0,W,H);
+    const pw=156, ph=42+rows*22, px=(W-pw)/2, py=(H-ph)/2-6;
+    c.fillStyle='rgba(30,24,10,0.96)'; c.fillRect(px,py,pw,ph);
+    c.strokeStyle='#886622'; c.lineWidth=1; c.strokeRect(px,py,pw,ph);
+    c.textAlign='center'; c.fillStyle='#0cf'; c.font='bold 8px monospace';
+    c.fillText('EAT A DRONE', W/2, py+14);
+    c.fillStyle='#886644'; c.font='6px monospace'; c.fillText('choose a caste to consume', W/2, py+23);
+    for(let i=0;i<rows;i++){
+      const ck=this.castes[i], col=(Drone.CASTES[ck]||{}).col||'#0cf', sel=i===this.idx;
+      const sy=py+36+i*22;
+      if(sel){ c.fillStyle='rgba(0,180,255,0.1)'; c.fillRect(px+8,sy-8,pw-16,20); c.strokeStyle=col; c.lineWidth=0.5; c.strokeRect(px+8,sy-8,pw-16,20); }
+      Tutorial._spr(c, ck, px+22, sy+2, 3, Game.gameFrame);
+      const n=Game.drones.filter(d=>d.alive&&d.state==='orbit'&&d.caste===ck).length;
+      c.textAlign='left'; c.fillStyle=sel?col:'#887755'; c.font=sel?'bold 8px monospace':'7px monospace';
+      c.fillText(ck.toUpperCase()+'   x'+n, px+38, sy+4);
+      c.textAlign='center';
+    }
+    c.fillStyle='#556'; c.font='6px monospace';
+    c.fillText('↑↓ SELECT   X EAT   ESC CANCEL', W/2, py+ph-6);
   }
 };
 
@@ -3323,6 +3435,15 @@ const Game = {
       return;
     }
 
+    // Consume (caste-picker) menu intercepts input the same way
+    if(ConsumeMenu.active) {
+      ConsumeMenu.handleInput();
+      Input.flush();
+      this.particles.update();
+      if(this.popupTimer>0)this.popupTimer--;
+      return;
+    }
+
     // Transition?
     if(this.world.updateTransition()) return;
 
@@ -3463,6 +3584,7 @@ const Game = {
           this.showPopup('HARVESTED HONEYCOMB +15');
           Sfx.play('harvest');
           if(this.stats)this.stats.honey+=15;
+          this._playOnce('hive_queen_honey_seen', (c,t)=>Cinematic.drawHoneyCard(c,t));
         } else {
           this.royalJelly+=3;
           this.particles.emit(px,py,12,'#bb66ff',{speed:3,up:2,life:25,sz:2});
@@ -3470,6 +3592,7 @@ const Game = {
           this.showPopup('HARVESTED ROYAL JELLY +3');
           Sfx.play('jelly');
           if(this.stats)this.stats.jelly+=3;
+          this._playOnce('hive_queen_jelly_seen', (c,t)=>Cinematic.drawJellyCard(c,t));
         }
         Bridge.vibrate(15);
       }
@@ -3611,18 +3734,16 @@ const Game = {
       }
     }
 
-    // Consume drone to heal (X/Z — its own key, no more accidental snacking) — soldiers refuse
-    if(Input.consume()&&this.drones.length>0&&!BreedMenu.active) {
-      const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit'&&d.caste!=='soldier');
-      if(idx<0&&this.drones.some(d=>d.alive&&d.state==='orbit'))this.showPopup('SOLDIERS REFUSE TO BE EATEN');
-      if(idx>=0) {
-        const d=this.drones[idx];
-        this.particles.emit(d.x,d.y,4,'#0af',{speed:2,up:1,life:12,sz:2});
-        this.particles.emit(q.x+7,q.y+7,6,'#0cf',{speed:1,up:2,life:15,sz:2});
-        d.alive=false;this.drones.splice(idx,1);
-        if(q.hp<q.maxHp){q.hp++;this.particles.emit(q.x+7,q.y+7,4,'#0f8',{speed:2,up:2,life:15,sz:2});this.addFloat(q.x+7,q.y-4,'+1','#4f8')}
-        else{q.maxHp++;q.hp++;this.particles.emit(q.x+7,q.y+7,8,'#0ff',{speed:3,up:3,life:20,sz:2});this.addFloat(q.x+7,q.y-4,'+1 MAX','#0ff')}
-        Bridge.vibrate(15);Sfx.play('consume');
+    // Consume drone (X/Z) — pick which caste to spend. Soldiers refuse.
+    if(Input.consume()&&this.drones.length>0&&!BreedMenu.active&&!ConsumeMenu.active) {
+      const EAT=['worker','nurse','forager','guard'];
+      const avail=EAT.filter(ck=>this.drones.some(d=>d.alive&&d.state==='orbit'&&d.caste===ck));
+      if(!avail.length){
+        if(this.drones.some(d=>d.alive&&d.state==='orbit'))this.showPopup('SOLDIERS REFUSE TO BE EATEN');
+      } else if(avail.length===1){
+        this.consumeDrone(avail[0]);           // only one option — skip the menu
+      } else {
+        ConsumeMenu.open(avail);               // let the player choose the caste
       }
     }
 
@@ -3777,14 +3898,34 @@ const Game = {
     (this.floats||(this.floats=[])).push({x,y,txt:String(txt),col,life:38,vy:-0.7});
   },
 
-  // First time the swarm ever fills the cap, play a one-time explainer cinematic
-  // (unless the player turned cutaways off by skipping a tutorial).
-  _capReached() {
-    let seen=false; try{ seen=!!localStorage.getItem('hive_queen_cap_seen') }catch(e){}
-    if(seen) return;
-    try{ localStorage.setItem('hive_queen_cap_seen','1') }catch(e){}
-    if(Bestiary.introsOff||Cinematic.active) return;
-    Cinematic.play([{dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCapCard(c,t)}]);
+  // Play a one-time explainer cinematic keyed on a localStorage flag. Honours the
+  // cutaways-off setting; retries later if a cinematic is already on screen.
+  _playOnce(flagKey, renderFn) {
+    let seen=false; try{ seen=!!localStorage.getItem(flagKey) }catch(e){}
+    if(seen) return false;
+    if(Bestiary.introsOff){ try{ localStorage.setItem(flagKey,'1') }catch(e){}; return false; }
+    if(Cinematic.active) return false;   // busy — leave the flag unset and retry next time
+    try{ localStorage.setItem(flagKey,'1') }catch(e){}
+    Cinematic.play([{dur:Cinematic.DUR, render:renderFn}]);
+    return true;
+  },
+  _capReached() { this._playOnce('hive_queen_cap_seen', (c,t)=>Cinematic.drawCapCard(c,t)); },
+
+  // Eat one orbit drone of the given caste: heal 1 HP, or +1 max HP at full.
+  consumeDrone(caste) {
+    const q=this.queen;
+    const idx=this.drones.findIndex(d=>d.alive&&d.state==='orbit'&&d.caste===caste&&caste!=='soldier');
+    if(idx<0) return false;
+    const d=this.drones[idx];
+    this.particles.emit(d.x,d.y,4,'#0af',{speed:2,up:1,life:12,sz:2});
+    this.particles.emit(q.x+7,q.y+7,6,'#0cf',{speed:1,up:2,life:15,sz:2});
+    d.alive=false; this.drones.splice(idx,1);
+    if(q.hp<q.maxHp){ q.hp++; this.particles.emit(q.x+7,q.y+7,4,'#0f8',{speed:2,up:2,life:15,sz:2}); this.addFloat(q.x+7,q.y-4,'+1','#4f8'); }
+    else { q.maxHp++; q.hp++; this.particles.emit(q.x+7,q.y+7,8,'#0ff',{speed:3,up:3,life:20,sz:2}); this.addFloat(q.x+7,q.y-4,'+1 MAX','#0ff'); }
+    Bridge.vibrate(15); Sfx.play('consume');
+    Tutorial.consumed=true;
+    this._playOnce('hive_queen_consume_seen', (c,t)=>Cinematic.drawConsumeCard(c,t));
+    return true;
   },
 
   // Drones bred past the cap can't hatch, so their vigour pours into the living
@@ -4144,6 +4285,7 @@ const Game = {
 
     // Breed menu overlay
     BreedMenu.draw(c, this.gameFrame);
+    ConsumeMenu.draw(c);
 
     // Transition fade
     if(this.world.transAlpha>0){c.fillStyle=`rgba(0,0,0,${this.world.transAlpha})`;c.fillRect(0,0,C.VIEW_W,C.VIEW_H)}

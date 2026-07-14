@@ -31,6 +31,14 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
 #escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage{background:rgba(8,4,12,0.93);z-index:320}
+#bestiary{background:rgba(10,6,2,0.94);z-index:320}
+#bestList{max-height:70vh;overflow-y:auto;padding:0 10px}
+.best-row{display:flex;align-items:center;gap:12px;padding:5px 14px;margin:2px;border:1px solid rgba(120,90,20,0.2);min-width:340px}
+.best-row canvas{image-rendering:pixelated;flex:0 0 auto}
+.best-name{color:#ddaa00;font-size:10px;letter-spacing:2px}
+.best-desc{color:#887744;font-size:9px;line-height:1.5;max-width:280px}
+.best-row.unknown .best-name{color:#554433}
+.best-row.unknown .best-desc{color:#3a3226}
 .diff-btn{padding:6px 14px;font-size:9px;color:#776633;border:1px solid rgba(120,90,20,0.3);cursor:pointer;letter-spacing:2px;transition:all 0.15s}
 .diff-btn.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage .menu-item{font-size:9px;padding:6px 24px}
@@ -118,6 +126,13 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div id="lgPoints" style="color:#998866;font-size:10px;letter-spacing:2px;margin-bottom:16px"></div>
   <div id="lgItems"></div>
   <div style="color:#556;font-size:8px;letter-spacing:2px;margin-top:16px">↑↓ SELECT &nbsp; SPACE BUY &nbsp; ESC CLOSE</div>
+</div>
+
+<div id="bestiary">
+  <div class="menu-title" style="color:#cc9944">🕮 BESTIARY</div>
+  <div id="bestCount" style="color:#887744;font-size:9px;letter-spacing:2px;margin-bottom:12px"></div>
+  <div id="bestList"></div>
+  <div style="color:#556;font-size:8px;letter-spacing:2px;margin-top:12px">ESC — BACK</div>
 </div>
 
 <script>
@@ -249,6 +264,7 @@ const Sfx = {
     birdCry()    { this._tone('sawtooth', 1800, 500, 0.35, 0.12); this._tone('square', 1300, 400, 0.3, 0.07, 0.05) },
     reanimate()  { this._tone('sawtooth', 130, 55, 0.45, 0.2); this._tone('square', 90, 45, 0.4, 0.1, 0.08); this._hiss(0.3, 0.08, 350, 0.1) },
     shield()     { this._tone('sine', 600, 1200, 0.12, 0.14); this._tone('sine', 900, 1500, 0.1, 0.09, 0.06); this._hiss(0.08, 0.05, 2500) },
+    discover()   { this._tone('square', 220, 110, 0.3, 0.16); this._tone('sine', 880, 660, 0.25, 0.1, 0.08); this._hiss(0.15, 0.06, 500, 0.05) },
     shieldPop()  { this._tone('sine', 1200, 500, 0.15, 0.15); this._hiss(0.1, 0.1, 1600) },
     fanfare()    { const n = [523, 659, 784, 1047]; n.forEach((f, i) => this._tone('triangle', f, f, 0.12, 0.13, i * 0.09)) }
   }
@@ -861,6 +877,29 @@ const Tutorial = {
     c.restore();
   }
 };
+
+// ======================== BESTIARY ========================
+// Discovery record persists across runs (its own storage key).
+const Bestiary = {
+  seen: {},
+  ORDER: ['moth','wasp','robber','beetle','zombiefly','zombie','mite','hornet','bird','hornetQueen'],
+  INFO: {
+    moth:       {name:'WAX MOTH',          desc:'Fragile, but hungry for wax. It will eat your honeycomb if you let it flutter free.'},
+    wasp:       {name:'YELLOW JACKET WASP',desc:'It has no interest in your honey. It hunts the queen — you. Never let it get close.'},
+    robber:     {name:'ROBBER BEE',        desc:'A thief from a rival hive. It grabs comb and runs for the portals — cut it down before it escapes.'},
+    beetle:     {name:'SMALL HIVE BEETLE', desc:'Armoured scavenger. Slow, stubborn, and it will strip your stores tile by tile.'},
+    zombiefly:  {name:'ZOMBIE FLY',        desc:'It ignores the living and seeds the dead. Breed from an infected corpse before the timer runs out — or meet what rises.'},
+    zombie:     {name:'ZOMBIFIED DRONE',   desc:'A stolen child of the hive. It knows only one path: toward its queen. End its misery.'},
+    mite:       {name:'VARROA MITE',       desc:'A bloated parasite after your royal jelly. Tough as old wax — commit real force.'},
+    hornet:     {name:'GIANT HORNET',      desc:'The raider that empties hives. Hits twice as hard as anything you have met. Respect it.'},
+    bird:       {name:'BEE-EATER',         desc:'Death from above. Watch the shadow: it tracks, then locks. Move the moment it locks.'},
+    hornetQueen:{name:'THE HORNET QUEEN',  desc:'The rival monarch. Her brood answers her call and her charge shatters wax. Slay her, and the hive is safe.'}
+  },
+  load() { try { const d=JSON.parse(localStorage.getItem('hive_queen_bestiary')); if(d&&typeof d==='object')this.seen=d } catch(e) {} },
+  save() { try { localStorage.setItem('hive_queen_bestiary', JSON.stringify(this.seen)) } catch(e) {} },
+  mark(t) { if(!this.seen[t]){ this.seen[t]=true; this.save() } }
+};
+Bestiary.load();
 
 // ======================== PHEROMONE STANCES ========================
 // Tab cycles the swarm's posture. Nurses ignore stances entirely.
@@ -1782,6 +1821,7 @@ const Bird = {
         this.state='telegraph'; this.timer=90;
         this.x=q.x+7+q.vx*30; this.y=q.y+7+q.vy*30;
         Sfx.play('birdCry');
+        if(!Bestiary.seen.bird)Game.startIntro(this.x-8,this.y-8,16,16,'bird');
       }
     } else if(this.state==='telegraph'){
       this.timer--;
@@ -2220,8 +2260,8 @@ function buildRooms() {
       {type:'wasp',x:280,y:100,patrolL:160,patrolR:560},
       {type:'wasp',x:600,y:160,patrolL:400,patrolR:780},
       {type:'moth',x:400,y:80,patrolL:200,patrolR:600},
-      {type:'beetle',x:240,y:360,patrolL:120,patrolR:480},
-      {type:'mite',x:600,y:380,patrolL:440,patrolR:780},
+      {type:'moth',x:240,y:360,patrolL:120,patrolR:480},
+      {type:'wasp',x:600,y:380,patrolL:440,patrolR:780},
       {type:'robber',x:760,y:80,patrolL:560,patrolR:840},
       {type:'robber',x:120,y:400,patrolL:80,patrolR:360}
     ],
@@ -2267,9 +2307,9 @@ function buildRooms() {
       return 0;
     }),
     enemies: [
-      {type:'hornet',x:300,y:140,patrolL:100,patrolR:600},
-      {type:'mite',x:160,y:480,patrolL:80,patrolR:380},
-      {type:'mite',x:540,y:480,patrolL:380,patrolR:680},
+      {type:'beetle',x:300,y:140,patrolL:100,patrolR:600},
+      {type:'beetle',x:160,y:480,patrolL:80,patrolR:380},
+      {type:'moth',x:540,y:480,patrolL:380,patrolR:680},
       {type:'wasp',x:560,y:120,patrolL:380,patrolR:700},
       {type:'moth',x:120,y:100,patrolL:60,patrolR:480},
       {type:'beetle',x:380,y:400,patrolL:200,patrolR:600},
@@ -2410,9 +2450,9 @@ function buildRooms() {
     }),
     enemies: [
       {type:'beetle',x:200,y:160,patrolL:80,patrolR:380},
-      {type:'mite',x:480,y:340,patrolL:300,patrolR:640},
+      {type:'beetle',x:480,y:340,patrolL:300,patrolR:640},
       {type:'moth',x:300,y:80,patrolL:120,patrolR:560},
-      {type:'wasp',x:480,y:120,patrolL:280,patrolR:640}
+      {type:'moth',x:480,y:120,patrolL:280,patrolR:640}
     ],
     transitions: [
       {portalX:40,portalY:15,target:'0,0',spawnX:5*C.TILE,spawnY:16*C.TILE},
@@ -2454,7 +2494,7 @@ function buildRooms() {
       {type:'wasp',x:300,y:280,patrolL:120,patrolR:380},
       {type:'moth',x:240,y:100,patrolL:60,patrolR:380},
       {type:'moth',x:200,y:480,patrolL:80,patrolR:380},
-      {type:'hornet',x:240,y:380,patrolL:60,patrolR:400}
+      {type:'wasp',x:240,y:380,patrolL:60,patrolR:400}
     ],
     transitions: [
       {portalX:15,portalY:40,target:'0,0',spawnX:25*C.TILE,spawnY:5*C.TILE}
@@ -2491,9 +2531,9 @@ function buildRooms() {
       // Lots of enemies because of the loot
       {type:'wasp',x:200,y:120,patrolL:80,patrolR:540},
       {type:'wasp',x:560,y:200,patrolL:340,patrolR:700},
-      {type:'hornet',x:380,y:160,patrolL:160,patrolR:660},
-      {type:'mite',x:140,y:380,patrolL:80,patrolR:380},
-      {type:'mite',x:600,y:380,patrolL:400,patrolR:720},
+      {type:'wasp',x:380,y:160,patrolL:160,patrolR:660},
+      {type:'beetle',x:140,y:380,patrolL:80,patrolR:380},
+      {type:'beetle',x:600,y:380,patrolL:400,patrolR:720},
       {type:'moth',x:300,y:80,patrolL:120,patrolR:600}
     ],
     transitions: [
@@ -2610,8 +2650,8 @@ function buildRooms() {
     enemies: [
       {type:'wasp',x:200,y:140,patrolL:80,patrolR:540},
       {type:'beetle',x:380,y:380,patrolL:200,patrolR:600},
-      {type:'mite',x:120,y:340,patrolL:80,patrolR:340},
-      {type:'mite',x:540,y:340,patrolL:380,patrolR:680},
+      {type:'wasp',x:120,y:340,patrolL:80,patrolR:340},
+      {type:'beetle',x:540,y:340,patrolL:380,patrolR:680},
       {type:'moth',x:300,y:160,patrolL:120,patrolR:560},
       {type:'beetle',x:480,y:200,patrolL:280,patrolR:620},
       {type:'robber',x:620,y:120,patrolL:400,patrolR:700}
@@ -2969,6 +3009,20 @@ const Game = {
 
   update() {
     if(this.paused||!this.running) return;
+    // First-encounter cinematic: the world holds its breath
+    if(this.intro){
+      const it=this.intro; it.t++;
+      const ease=Math.min(1,it.t/30);
+      this.introZoom=1+ease*1.2;
+      const ex=it.x+it.w/2, ey=it.y+it.h/2;
+      const tx=ex-C.VIEW_W/(2*this.introZoom), ty=ey-C.VIEW_H/(2*this.introZoom);
+      this.camX=it.camX0+(tx-it.camX0)*ease;
+      this.camY=it.camY0+(ty-it.camY0)*ease;
+      const done=(it.t>45&&(Input.pressed('Space')||Input.pressed('KeyX')||Input.pressed('Enter')||Input.pressed('KeyE')))||it.t>420;
+      if(done){this.intro=null;this.introZoom=1}
+      Input.flush();
+      return;
+    }
     if(this.hitStop>0){this.hitStop--;return}  // brief freeze on big hits
     this.gameFrame++;
     if(this.stats)this.stats.frames++;
@@ -3389,6 +3443,19 @@ const Game = {
       Music.setIntensity(en.length*0.06 + ag*0.2 + (q.hp<=2?0.35:0) + (en.some(e=>e.isBoss)?0.6:0));
     }
 
+    // New threat on screen? Zoom in and introduce it.
+    if(this.gameFrame%10===0&&!this.world.transitioning){
+      for(const e of this.enemies){
+        if(!e.alive)continue;
+        const t=e.isBoss?'hornetQueen':e.type;
+        if(Bestiary.seen[t]||!Bestiary.INFO[t])continue;
+        if(e.x+e.w>this.camX&&e.x<this.camX+C.VIEW_W&&e.y+e.h>this.camY&&e.y<this.camY+C.VIEW_H){
+          this.startIntro(e.x,e.y,e.w,e.h,t);
+          break;
+        }
+      }
+    }
+
     // Autosave every ~5 seconds
     if(this.gameFrame%300===0) this._saveGame();
 
@@ -3473,6 +3540,13 @@ const Game = {
     document.getElementById('vicStats').innerHTML=this._recapHTML()+
       '<br><span style="color:#cc66ff">✦ ROYAL LINEAGE +'+lp+' ('+Lineage.data.points+' total)</span>';
     openVic();
+  },
+
+  startIntro(x,y,w,h,type) {
+    Bestiary.mark(type);
+    this.intro={x,y,w:w||16,h:h||16,type,t:0,camX0:this.camX,camY0:this.camY};
+    Sfx.play('discover');
+    Bridge.vibrate(30);
   },
 
   // Record a roster enemy as permanently gone from its room (this run)
@@ -3567,8 +3641,9 @@ const Game = {
     c.save();
     if(this.screenShake>0)c.translate((Math.random()-0.5)*this.screenShake,(Math.random()-0.5)*this.screenShake);
 
-    // Camera transform
+    // Camera transform (introZoom > 1 during first-encounter cinematics)
     c.save();
+    if(this.introZoom&&this.introZoom!==1)c.scale(this.introZoom,this.introZoom);
     c.translate(-this.camX, -this.camY);
 
     // Themed honeycomb background
@@ -3706,6 +3781,36 @@ const Game = {
 
     // Tutorial banner
     Tutorial.draw(c);
+
+    // First-encounter panel
+    if(this.intro){
+      const info=Bestiary.INFO[this.intro.type];
+      const a=Math.min(1,this.intro.t/20);
+      c.save();c.globalAlpha=a;
+      const pw=280, ph=64, px=(C.VIEW_W-pw)/2, py=C.VIEW_H-ph-14;
+      c.fillStyle='rgba(8,5,2,0.92)';c.fillRect(px,py,pw,ph);
+      c.strokeStyle='#aa3322';c.lineWidth=1;c.strokeRect(px,py,pw,ph);
+      c.strokeStyle='rgba(255,80,50,0.25)';c.strokeRect(px+2,py+2,pw-4,ph-4);
+      c.textAlign='center';
+      c.font='bold 10px monospace';
+      c.fillStyle='#ff6644';
+      c.fillText('⚠ NEW THREAT: '+info.name,C.VIEW_W/2,py+14);
+      // word-wrap the threat text
+      c.font='7px monospace';c.fillStyle='#ccaa77';
+      const words=info.desc.split(' ');let line='',ly=py+27;
+      for(const w of words){
+        const test=line?line+' '+w:w;
+        if(test.length>44){c.fillText(line,C.VIEW_W/2,ly);ly+=9;line=w}
+        else line=test;
+      }
+      if(line)c.fillText(line,C.VIEW_W/2,ly);
+      if(this.intro.t>45){
+        const pu=Math.sin(this.intro.t*0.1)*0.3+0.6;
+        c.fillStyle='rgba(221,170,0,'+pu+')';c.font='7px monospace';
+        c.fillText('SPACE — CONTINUE',C.VIEW_W/2,py+ph-7);
+      }
+      c.restore();
+    }
     c.restore();
 
     // Breed menu overlay
@@ -3763,9 +3868,71 @@ let escOpen=false, escIdx=0;
 const ESC_ITEMS=[
   {label:'RESUME',fn(){closeEsc()}},
   {label:'RESTART ROOM',fn(){closeEsc();const q=Game.queen;q.hp=q.maxHp;q.vx=0;q.vy=0;q.attacking=false;Game.world.loadRoom(Game.world.curKey)}},
+  {label:'BESTIARY',fn(){openBest()}},
   {label(){return 'SOUND: '+(Sfx.muted?'OFF':'ON')},fn(){Sfx.setMuted(!Sfx.muted);renderEsc();if(!Sfx.muted)Sfx.play('menuSel')}},
   {label:'RETURN TO TITLE',fn(){closeEsc();Game._saveGame();Game.running=false;Music.stop();document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex';refreshContinueBtn()}}
 ];
+// --- Bestiary panel (from pause) ---
+let bestOpen=false;
+function bestThumb(type,seen){
+  const cv=document.createElement('canvas');cv.width=44;cv.height=44;
+  const c2=cv.getContext('2d');c2.imageSmoothingEnabled=false;
+  c2.save();
+  try{
+    if(type==='hornetQueen'){c2.scale(1.35,1.35);const b=new Boss({x:0,y:0,type:'hornetQueen',patrolL:0,patrolR:0});b.frame=10;b.draw(c2)}
+    else if(type==='bird'){
+      c2.scale(2.2,2.2);c2.translate(10,10);
+      c2.fillStyle='#443626';
+      c2.beginPath();c2.moveTo(-8,0);c2.lineTo(5,-2.5);c2.lineTo(9,0);c2.lineTo(5,2.5);c2.closePath();c2.fill();
+      c2.fillStyle='#5a4a34';
+      c2.beginPath();c2.moveTo(-2,0);c2.lineTo(-7,-7);c2.lineTo(2,-1.5);c2.closePath();c2.fill();
+      c2.beginPath();c2.moveTo(-2,0);c2.lineTo(-7,7);c2.lineTo(2,1.5);c2.closePath();c2.fill();
+    }
+    else if(type==='robber'){c2.scale(2.2,2.2);const r=new Robber({x:2,y:2,patrolL:0,patrolR:0});r.frame=10;r.draw(c2)}
+    else if(type==='zombiefly'){c2.scale(2.2,2.2);const z=new ZombieFly({x:2,y:2,patrolL:0,patrolR:0});z.frame=10;z.draw(c2)}
+    else if(type==='zombie'){c2.scale(2.2,2.2);const z=new Zombie({x:2,y:2});z.frame=10;z.draw(c2)}
+    else {c2.scale(2.2,2.2);Spr.enemy(c2,2,2,type,10,1,1)}
+  }catch(e){}
+  c2.restore();
+  if(!seen){c2.globalCompositeOperation='source-in';c2.fillStyle='#2b2320';c2.fillRect(0,0,44,44)}
+  return cv;
+}
+function renderBest(){
+  const list=document.getElementById('bestList');
+  list.innerHTML='';
+  let found=0;
+  Bestiary.ORDER.forEach(t=>{
+    const seen=!!Bestiary.seen[t];
+    if(seen)found++;
+    const row=document.createElement('div');
+    row.className='best-row'+(seen?'':' unknown');
+    row.appendChild(bestThumb(t,seen));
+    const txt=document.createElement('div');
+    const info=Bestiary.INFO[t];
+    txt.innerHTML='<div class="best-name">'+(seen?info.name:'?????')+'</div>'+
+                  '<div class="best-desc">'+(seen?info.desc:'This threat has not yet shown itself.')+'</div>';
+    row.appendChild(txt);
+    list.appendChild(row);
+  });
+  document.getElementById('bestCount').textContent='THREATS CATALOGUED: '+found+' / '+Bestiary.ORDER.length;
+}
+function openBest(){
+  bestOpen=true;
+  escOpen=false;document.getElementById('escMenu').classList.remove('visible');
+  renderBest();
+  document.getElementById('bestiary').classList.add('visible');
+  Sfx.play('menuOpen');
+}
+function closeBest(){
+  bestOpen=false;
+  document.getElementById('bestiary').classList.remove('visible');
+  openEsc();
+}
+window.addEventListener('keydown',e=>{
+  if(!bestOpen)return;
+  if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();closeBest()}
+},true);
+
 function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc();Sfx.play('menuOpen')}
 function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible');Sfx.play('menuClose')}
 function renderEsc(){
@@ -3776,7 +3943,7 @@ function renderEsc(){
 }
 function hlEsc(){ESC_ITEMS.forEach((_,i)=>{const el=document.getElementById('mi'+i);if(el){el.className='menu-item'+(i===escIdx?' sel':'')}})}
 window.addEventListener('keydown',e=>{
-  if(e.code==='Escape'){e.preventDefault();if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
+  if(e.code==='Escape'){e.preventDefault();if(bestOpen)return;if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
   if(escOpen){e.preventDefault();e.stopPropagation();
     if(e.code==='ArrowUp'||e.code==='KeyW'){escIdx=(escIdx-1+ESC_ITEMS.length)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}
     if(e.code==='ArrowDown'||e.code==='KeyS'){escIdx=(escIdx+1)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}

@@ -439,5 +439,20 @@ PROGRESS LOG
             post-boss: full telegraph/dive cycle). Future: consider
             buffing it when it debuts (bigger threat), per the
             original intent.
+2026-07-08  Bestiary system (player request): first sighting of each
+            threat freezes the world, zooms the camera onto it, and
+            shows a NEW THREAT panel with name + why it's dangerous
+            (dismiss with Space; discovery record persists across runs
+            in its own storage key). Pause menu gains BESTIARY: all 10
+            threats with sprite thumbnails — silhouettes + ????? until
+            encountered. Rosters curated for intentional debuts along
+            the main path: moth (0,0) -> wasp (0,-1 / 1,0) -> robber
+            (1,0) -> beetle (-1,0 / 2,0) -> zombiefly (2,0) -> mite
+            (2,-1) -> hornet (3,0); early side rooms cleaned of
+            hornets/mites. Verified in-browser: intro fires once,
+            freezes + zooms, dismisses, persists; panel shows 1/10
+            then silhouettes; Escape returns to pause; debut audit per
+            room. (Fixed: stopImmediatePropagation needed for Escape;
+            mis-targeted Royal Gardens edit corrected.)
 
 ================================================================================

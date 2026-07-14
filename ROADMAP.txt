@@ -425,5 +425,12 @@ PROGRESS LOG
             HUD bar 9->12px, popup 10->13px. Verified: 704x480 internal,
             unchanged on-screen size, all text-heavy overlays draw
             clean, screenshot confirms readable HUD.
+2026-07-07  Kill persistence (player request): roster enemies killed in
+            a room stay dead for the rest of the run (Game.cleared map,
+            rides the save; also marks zombie flies spent on burrow).
+            Empress bonus invaders and boss summons still repopulate;
+            escaped robbers return for more. Verified: 3 killed in
+            Honey Stores stayed gone across re-entry and continue,
+            fresh run restores the full roster.
 
 ================================================================================

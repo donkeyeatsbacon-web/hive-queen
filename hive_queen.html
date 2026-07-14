@@ -1657,7 +1657,8 @@ class ZombieFly extends Enemy {
       this.y+=(ty/d)*this.speed+Math.sin(this.frame*0.2)*0.4;
       if(bd<8){
         best.infected=true;best.infectTimer=480;
-        this.alive=false;  // burrows into the host
+        this.alive=false;  // burrows into the host — spent, never respawns
+        Game.markEnemyGone(this);
         Game.particles.emit(best.x+8,best.y+8,12,'#66ff44',{speed:2,up:1,life:20,sz:2});
         Game.showPopup('A CORPSE HAS BEEN INFECTED!');
         Sfx.play('reanimate');
@@ -2047,9 +2048,14 @@ const World = {
       }
       return en;
     };
-    Game.enemies = r.enemies ? r.enemies.map(e => {
+    // The fallen stay fallen: skip roster entries already killed this run
+    const gone=(Game.cleared&&Game.cleared[key])||[];
+    Game.enemies = r.enemies ? r.enemies.map((e,i) => {
       if(e.boss) return Game.bossDefeated ? null : new Boss({...e});
-      return mkEnemy(e);
+      if(gone.indexOf(i)>=0) return null;
+      const en=mkEnemy(e);
+      en.roomKey=key; en.defIdx=i;
+      return en;
     }).filter(Boolean) : [];
     // Empress: extra invaders cloned from the room's own roster
     const extra = Difficulty.get().extraEnemies;
@@ -3396,7 +3402,7 @@ const Game = {
       level:this.level, xp:this.xp, xpNext:this.xpNext,
       drones:(()=>{const t={};this.drones.filter(d=>d.alive).forEach(d=>{t[d.caste||'worker']=(t[d.caste||'worker']||0)+1});return t})(),
       room:this.world.curKey, visited:[...(q.visited||['0,0'])],
-      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance, swarmSel:this.swarmSel||{caste:null,div:1},
+      run:this.stats, bossDefeated:!!this.bossDefeated, diff:Difficulty.mode, stance:this.stance, swarmSel:this.swarmSel||{caste:null,div:1}, cleared:this.cleared||{},
       stats:{droneHp:ds.droneHp,droneAtk:ds.droneAtk,droneDef:ds.droneDef,droneSpd:ds.droneSpd,queenAtk:ds.queenAtk,queenDef:ds.queenDef,count:ds.count}
     });
   },
@@ -3466,8 +3472,17 @@ const Game = {
     openVic();
   },
 
+  // Record a roster enemy as permanently gone from its room (this run)
+  markEnemyGone(e) {
+    if(e.roomKey==null||e.defIdx==null)return;
+    this.cleared=this.cleared||{};
+    const list=this.cleared[e.roomKey]=this.cleared[e.roomKey]||[];
+    if(list.indexOf(e.defIdx)<0)list.push(e.defIdx);
+  },
+
   _killEnemy(e) {
     Sfx.play('enemyDie');
+    this.markEnemyGone(e);
     if(this.stats)this.stats.kills++;
     this.hitStop=Math.max(this.hitStop||0,2);
     this.screenShake=Math.max(this.screenShake,3);
@@ -3879,6 +3894,7 @@ function startGame(save){
   Game.floats=[];Game.hitStop=0;
   Game.bossDefeated=false;
   Game.stance='defend';
+  Game.cleared={};
   Game.swarm={x:0,y:0,attached:true};
   Game.swarmSel={caste:null,div:1};
   // Royal Lineage bonuses apply to fresh runs (continues restore their own state)
@@ -3913,6 +3929,7 @@ function startGame(save){
       if(save.run)Game.stats={kills:0,bred:0,honey:0,jelly:0,frames:0,...save.run};
       Game.bossDefeated=!!save.bossDefeated;
       if(save.diff&&Difficulty.DEFS[save.diff])Difficulty.set(save.diff);
+      Game.cleared=(save.cleared&&typeof save.cleared==='object')?save.cleared:{};
       if(save.stance&&STANCES[save.stance])Game.stance=save.stance;
       if(save.swarmSel){
         Game.swarmSel={

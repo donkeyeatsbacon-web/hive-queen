@@ -32,12 +32,23 @@ hive-queen/
 
 ## Controls
 
+The control scheme separates the **queen** (WASD) from the **swarm** (arrow keys), so you can pilot the queen and maneuver drones independently.
+
 | Action | Keyboard | Touch |
 |--------|----------|-------|
-| Move | Arrows / WASD (8-directional) | D-pad |
-| Sting | X / Z | ATK button |
-| Inject (seed corpse / eat drone) | Space / E | INJ button |
+| Move the Queen | WASD (8-directional) | D-pad |
+| Steer the Swarm (rally point) | Arrow keys | — |
+| Split — fraction of the swarm to command | 1–5 (all / half / third / quarter / floor) | — |
+| Caste — select a whole caste to rally | 6–0 (6 soldiers, 7 nurses, 8 foragers, 9 guards, 0 workers) | — |
+| Commit / recall autonomous squads | `+` commit, `−` recall all | — |
+| Sting / Inject (seed corpse or emergency inject) | Space | ATK button |
+| Consume drone (heal / +1 max HP) | X / Z | EAT button |
+| Royal Jelly regen (breed 1 drone for 1 jelly) | V | — |
+| Jelly Shell (spend 3 jelly, absorb next 2 hits) | C | — |
+| Pheromone stance (DEFEND / HUNT / HARVEST) | Tab | — |
 | Pause | Escape | ESC button |
+
+**Space is context-sensitive:** on a corpse it opens the breed menu (or emergency-inject when you're out of workers); on a resource tile it harvests; otherwise it stings. A corpse within 30px always claims the press.
 
 ## Core Mechanics
 
@@ -45,51 +56,82 @@ hive-queen/
 Top-down 8-directional movement with friction-based sliding. The camera always centers on the queen, scrolling across rooms larger than the viewport.
 
 ### Drone Swarm
-The queen starts with 12 drones that orbit her automatically. Drones auto-target and attack nearby enemies on contact, dealing damage based on the Drone ATK stat. Drones have their own HP, attack, defense, and speed stats that can be upgraded.
+A fresh run starts with **24 drones** — 16 workers plus 2 each of soldier, nurse, forager, and guard — that orbit the queen automatically. Drones auto-target and attack nearby enemies on contact, dealing damage based on the Drone ATK stat. Drones have their own HP, attack, defense, and speed stats that can be upgraded.
+
+### Drone Castes
+Regenerated drones can hatch as one of five castes (chosen in the breed menu). Only **workers** can ever be spent on upgrades — specialist castes are permanent.
+
+| Caste | Fights? | Traits |
+|-------|---------|--------|
+| **Worker** | Yes | Baseline drone. The only caste that can be invested in upgrades or consumed. |
+| **Soldier** | Yes | 2× attack, +1 HP, wider engage range. Refuses to be eaten. |
+| **Nurse** | No | Passively heals the queen on a timer that scales with nurse count. Tight orbit. |
+| **Forager** | No | Auto-harvests nearby resource tiles (+8 honey / +2 jelly). |
+| **Guard** | Yes | +1 HP, 1.8× orbit radius, engages threats first at long range. |
 
 ### Stinger Attack
-The queen's personal weapon (X/Z). Deals 2 base damage, boosted by the Queen ATK multiplier. Has a **Desperate Mode** — when the queen has zero drones AND zero usable corpses, the stinger powers up: 4 base damage, faster cooldown, wider hitbox, red plasma visual effect, and a pulsing red aura.
+The queen's personal weapon (**Space**, when not on a corpse or resource). Deals 2 base damage, boosted by the Queen ATK multiplier. Has a **Desperate Mode** — when the queen has zero drones AND zero usable corpses, the stinger powers up: 4 base damage, faster cooldown, wider hitbox, red plasma visual effect, and a pulsing red aura.
 
 ### Corpse Seeding & Breed Menu
-When an enemy dies, it leaves a corpse (lasts 60 seconds). Walk near a corpse and press **Space** to open the breed menu. A pulsing `[SPACE]` prompt appears when you're in range.
+When an enemy dies, it leaves a corpse (default 60 seconds; scaled by difficulty). Walk near a corpse and press **Space** to open the breed menu. A pulsing prompt appears when you're in range.
 
-**Phase 1 — Choose Upgrade:** Select from 8 options using ↑↓, then press X/Space to proceed.
+**Phase 1 — Choose Upgrade:** Select from 8 options using ↑↓, then confirm with Space.
 
-**Phase 2 — Choose Amount:** Adjust how many drones to invest using ←→, then confirm with X/Space.
+**Phase 2 — Choose Amount:** Adjust how many *workers* to invest using ←→, then confirm.
+
+**Phase 3 (Regenerate only) — Choose Caste:** Pick which caste the new drones hatch as (Worker / Soldier / Nurse / Forager / Guard).
 
 ### Upgrade Options (8 total)
 
 | # | Upgrade | Effect | Cost |
 |---|---------|--------|------|
-| 1 | ❂ REGENERATE | Breed new drones (count × yield multiplier) | All drones consumed |
-| 2 | ♥ DRONE HP | +1% drone hit points per drone invested | All consumed, half return after incubation |
-| 3 | ⚔ DRONE ATK | +1% drone damage per drone invested | All consumed, half return after incubation |
-| 4 | ⚨ DRONE DEF | +1% drone damage reduction per drone invested | All consumed, half return after incubation |
-| 5 | ⚡ DRONE SPD | +1% drone movement speed per drone invested | All consumed, half return after incubation |
-| 6 | ♕ QUEEN ATK | +1% queen stinger damage per drone invested | All consumed, half return after incubation |
-| 7 | ♖ QUEEN DEF | +1% queen damage reduction per drone invested | All consumed, half return after incubation |
-| 8 | ✦ YIELD | +1% breeding output multiplier per drone invested | All consumed, half return after incubation |
+| 1 | ❂ REGENERATE | Breed new drones (see curve below); pick their caste | All invested workers consumed |
+| 2 | ♥ DRONE HP | +1% drone hit points per worker invested | Yield-scaled partial return after incubation |
+| 3 | ⚔ DRONE ATK | +1% drone damage per worker invested | Yield-scaled partial return after incubation |
+| 4 | ⚨ DRONE DEF | +1% drone damage reduction per worker invested | Yield-scaled partial return after incubation |
+| 5 | ⚡ DRONE SPD | +1% drone movement speed per worker invested | Yield-scaled partial return after incubation |
+| 6 | ♕ QUEEN ATK | +1% queen stinger damage per worker invested | Yield-scaled partial return after incubation |
+| 7 | ♖ QUEEN DEF | +1% queen damage reduction per worker invested | Yield-scaled partial return after incubation |
+| 8 | ✦ YIELD | +1% breeding output multiplier per worker invested | Yield-scaled partial return after incubation |
 
-**Cost mechanic:** For stat upgrades, ALL invested drones are consumed immediately. After the incubation period (~4 seconds), half (rounded down) return from the corpse. The other half are permanently lost. For Regenerate, all invested drones are consumed and `count × yield%` new drones hatch.
+**Cost mechanic (stat upgrades):** All invested workers are consumed immediately. After incubation (~4 seconds), a fraction return from the corpse: `floor(count × yield / 2)`, capped at 90%. At base 120% yield that's a 60% return; raising Yield improves it. The rest are permanently lost. The live return percentage is shown in the menu.
 
-**Yield starts at 120%.** Each upgrade adds 1% per drone invested.
+**Regenerate curve:** Output is `round((n + 4·ln(1 + n/2)) × yield × elite)` — early drones pay back ~3× each, tailing toward ~1× for big batches. At base yield: 1→3, 2→6, 3→8, 5→12, 10→21, 24→41. Breeding from an **elite** corpse adds +50%.
+
+**Yield starts at 120%.** Each Yield upgrade adds 1% per worker invested.
+
+### Squad Command (Rally & Commit)
+The swarm can be split off from the queen and ordered around as an independent unit:
+
+- **Steer** the rally point with the arrow keys — drones detach and orbit/fight/forage around their station. Steer the rally back onto the queen (or press `−`) to recall.
+- **Select scope** with the number row: **6–0** pick a whole caste, **1–5** take a fraction of the current scope. Selections *compose* — press 6 then 2 to send half the soldiers.
+- **Commit** the rallied group with `+` — it becomes an autonomous **squad**: fighters hunt enemies room-wide until none remain; committed foragers roam and keep harvesting. Committing reattaches the rally so you can order more groups. `−` recalls all squads; changing rooms recalls them automatically (with a "squads rejoin" notice). Committed drones fly a gold pennant, and the HUD shows the squad count.
+
+### Pheromone Stances
+Press **Tab** to cycle the swarm's stance: **DEFEND** (tight orbit, normal engagement) / **HUNT** (wider orbit, aggressively chase enemies) / **HARVEST** (every non-nurse drone gathers resources). The current stance shows in the HUD and persists in the save.
+
+### Royal Jelly Abilities
+- **Regen (V):** spend 1 royal jelly to instantly breed 1 fresh drone.
+- **Jelly Shell (C):** spend 3 royal jelly for a shield bubble that absorbs the next 2 hits (covers contact, hazards, and the bee-eater).
 
 ### Emergency Injection
-When the queen has zero orbit drones but HP > 1, she can sacrifice HP on a corpse instead. Opens the breed menu with HP as currency. Red pulsing "EMERGENCY INJECT" UI with live HP preview.
+When the queen has no spendable workers (specialists don't count) but HP > 1, she can sacrifice HP on a corpse instead. Opens the breed menu with HP as currency, with a red "EMERGENCY INJECT" UI and live HP preview.
 
 ### Consume Drone
-Press Space (when not near a corpse) to consume an orbit drone: heals 1 HP, or grants +1 max HP if already full.
+Press **X / Z** to consume an orbit worker: heals 1 HP, or grants +1 max HP if already full. Soldiers refuse to be eaten.
 
 ### Resource Harvesting
-Rooms contain **honeycomb cells** (amber hexagons) and **royal jelly cells** (purple hexagons). Press attack (X/Z) while standing on a resource tile to harvest it:
+Rooms contain **honeycomb cells** (amber hexagons) and **royal jelly cells** (purple hexagons). Press **Space** while standing on a resource tile to harvest it:
 - **Honeycomb:** +15 honey, +1 heal
 - **Royal Jelly:** +3 royal jelly
 
-Resources are harvest-only — no passive generation. Enemies will raid unprotected resources.
+Resources are harvest-only — no passive generation. Enemies will raid unprotected resources. Forager drones and the HARVEST stance can gather for you automatically.
 
 ## Enemy Types
 
 All enemies are realistic bee threats. They target resources first by default, switching to target the queen only when hit by a drone (aggro). Wasps are the exception — they always target the queen.
+
+### Core Raiders
 
 | Enemy | HP | Speed | Damage | Behavior |
 |-------|----|-------|--------|----------|
@@ -98,6 +140,18 @@ All enemies are realistic bee threats. They target resources first by default, s
 | **Varroa Mite** | 6 | 0.3 | 1 | Ground. Very tanky, very slow. Parasitic — targets royal jelly. Reddish-brown with legs. |
 | **Wax Moth** | 1 | 0.9 | 1 | Flies. Fragile but sneaky. Targets honeycomb. Pale dusty wings with antennae. |
 | **Small Hive Beetle** | 3 | 0.5 | 1 | Ground. Dark shiny shell. Targets both honeycomb and royal jelly. |
+
+### Special Threats
+
+- **Robber Bee** — fast; steals a honeycomb tile and flees toward the nearest portal carrying a visible honey blob. Kill it for 2 guaranteed honey drops; let it escape and the honey is gone.
+- **Zombie Fly (Apocephalus)** — seeks out corpses and burrows in (8-second timer). Breeding the corpse cures it; if the timer runs out, the corpse reanimates as a hostile **Zombie** drone that hunts the queen and leaves no corpse. An elite corpse yields an elite zombie.
+- **Bee-Eater Bird** — an environmental hazard in open-air rooms. Telegraphs a growing shadow, then dive-bombs, snatching up to 2 orbit drones (or hitting a lone queen). 8–16 second cooldown between dives.
+
+### Elite Variants
+Any enemy has a chance (8–18% by difficulty) to spawn as an **elite**: 2× HP, damage, and XP, a larger sprite with a pulsing violet aura, and a shimmering corpse that yields +50% when bred.
+
+### Boss — The Hornet Queen
+The **Wasp Nest** chamber holds a multi-phase boss (60 HP, 3 phases): telegraphed charge attacks (interrupted by walls), summons wasp adds, and an enrage aura below 30% HP. Defeating her triggers the **THE HIVE IS SAFE** victory screen (KEEP PLAYING / TITLE), awards guaranteed royal spoils, and sets a persistent flag so she doesn't respawn.
 
 ### Aggro System
 - Enemies prioritize raiding the nearest resource tile (honeycomb or royal jelly)
@@ -116,17 +170,18 @@ With fewer drones, ALL enemies become more aggressive toward the queen:
 Top-down arena-style rooms with organic elliptical boundaries, variable sizes, and hex portal transitions. The camera follows the queen, scrolling across rooms larger than the screen.
 
 ### Rooms
+The hive is a connected world of **18 rooms**, each with its own palette, layout, resources, and enemy roster. You begin in the **Queen's Chamber** and work outward toward the **Wasp Nest** boss arena.
 
-| Room | Size (tiles) | Description |
-|------|-------------|-------------|
-| Queen's Chamber | 30×20 | Oval. Honeycomb cluster center, royal jelly alcove, 1 moth. Starting room. |
-| Honey Stores | 35×18 | Wide. Three honeycomb clusters, two royal jelly cells, 5 enemies. |
-| Brood Chamber | 28×25 | Tall. Royal jelly nursery, scattered honeycomb, 6 enemies incl. hornet. |
-| Hive Entrance | 40×22 | Massive open. Sparse resources, 8 enemies with 2 hornets. Hardest room. |
-| Deep Comb | 32×24 | Irregular wobbling walls. Dense honeycomb, 4 royal jelly, 6 enemies. |
+Rooms include: Queen's Chamber (start), Honey Stores, Brood Chamber, Hive Entrance, Deep Comb, Ancient Hive, Sky Tunnel, Royal Gardens, Outer Tunnel, Wasp Nest (boss), Pollen Vaults, Larva Pits, Crystal Combs, Forgotten Brood, Underdeep, Abandoned Comb, Flooded Cell, and Throne Approach.
+
+**Rooms with special rules:**
+- **Abandoned Comb** — dark; visibility is limited to a halo around the queen.
+- **Flooded Cell** — water tiles drag the queen to ~30% speed; flying enemies are unaffected.
+- **Throne Approach** — a gauntlet of pillars, thorns, and hornets leading toward the boss.
+- **Open-air rooms** (Hive Entrance, Sky Tunnel, Royal Gardens, Outer Tunnel) — patrolled by the dive-bombing Bee-Eater Bird.
 
 ### Hex Portals
-Black pulsing hexagons with golden borders connect rooms. Walk onto a portal to transition to the connected chamber. Rooms have 1-2 portals at their edges.
+Black pulsing hexagons with golden borders connect rooms. Walk onto a portal to transition to the connected chamber. Rooms have 1-2 portals at their edges. Enemies you clear from a room stay dead for the rest of the run (Empress bonus invaders and boss summons still repopulate).
 
 ### Room Shape System
 Rooms use elliptical boundary functions with optional sine-wave wobble, creating organic curved hive walls instead of rectangular boxes. Each room has its own width and height in tiles.
@@ -143,7 +198,43 @@ All stats are percentage-based multipliers starting at 100% (1.0). Each drone in
 | Drone SPD | 100% | Direct multiplier on all drone movement. Immediately noticeable. |
 | Queen ATK | 100% | Multiplier on stinger damage (2 base, 4 desperate). |
 | Queen DEF | 100% | Incoming damage ÷ queenDef for queen. |
-| Yield | 120% | Breeding output = invested × yield%. 120% base = 12 from 10. |
+| Yield | 120% | Multiplies both the Regenerate output curve and the stat-upgrade return rate. Higher Yield = more drones per breed and a better refund. |
+
+## Difficulty Modes
+Selected on the title screen (persists with the run):
+
+| Mode | Feel | Notable rules |
+|------|------|---------------|
+| **Worker** | Easy | Death soft-respawns at the Queen's Chamber (−5 drones, half honey); corpses last 1.5×; 8% elites. |
+| **Queen** | Normal | Baseline balance. |
+| **Empress** | Hard | +2 cloned invaders per room, 18% elites, corpses last half as long, 1.5× Royal Lineage points. |
+
+## Progression & Persistence
+
+### Save / Continue
+The game autosaves every ~5 seconds and on return to title (stats, resources, level, drones by caste, room, position, visited rooms, stance, difficulty). A **CONTINUE** button on the title screen restores an in-progress run. Death clears the run save.
+
+### Royal Lineage (meta-progression)
+Surviving or winning earns **Royal Lineage** points (stored separately, so death never wipes them). Spend them on the title screen for permanent starting bonuses that apply to fresh runs only:
+
+- **Royal Brood** — +2 starting drones
+- **Fertile Line** — +5% Yield
+- **Thick Carapace** — +1 max HP
+- **Potent Venom** — +10% Queen ATK
+- **Jelly Affinity** — +2 starting royal jelly
+
+### Game Over & Victory
+Death ends the run with a **THE QUEEN HAS FALLEN** screen: a death-cause message ("Slain by a Giant Hornet in the Brood Chamber"), a stats recap (kills, drones bred, honey/jelly, rooms, level, time), and RETRY / RETURN TO TITLE. Defeating the Hornet Queen shows the victory screen with the option to keep playing.
+
+### Tutorial
+A first-run, 11-step contextual tutorial teaches movement, stinging, harvesting, breeding, castes, and the full squad workflow (rally → commit → recall). Each step advances on the real action, and it runs once (tracked in localStorage).
+
+## Audio
+Fully procedural via the Web Audio API — no asset files, preserving the single-file architecture.
+
+- **Sound effects:** 19 procedural sounds wired into combat, harvesting, breeding/hatching, menus, portals, and death.
+- **Music:** an ambient hive-hum loop (detuned saw + breathing LFO + wing-buzz noise) with a tension layer that rises with enemy count, aggro, and low queen HP.
+- **Mute:** toggle in the pause (ESC) menu; the preference persists to localStorage.
 
 ## Technical Details
 
@@ -151,11 +242,12 @@ All stats are percentage-based multipliers starting at 100% (1.0). Each drone in
 The entire game is one HTML file with embedded CSS, JS, and canvas rendering. No external dependencies. Runs in any modern browser.
 
 ### Rendering
-- 352×240 viewport scaled to fill screen (pixel-perfect at 2×)
+- 352×240 logical viewport, rendered at 2× internal resolution (704×480) so sprites stay pixel-crisp while canvas text rasterizes at double detail
 - Canvas-based sprite rendering with procedural pixel art
-- Honeycomb-themed tile system with 11 tile types
+- Honeycomb-themed tile system (including water tiles in the Flooded Cell)
 - Particle system for combat effects, breeding, harvesting
 - Camera system with per-room clamping
+- Fixed-timestep logic (60Hz) decoupled from render, so incubation and all timers run identically on 120Hz+ displays
 
 ### Physics
 - Top-down 2D collision (no gravity)

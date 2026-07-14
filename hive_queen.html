@@ -31,14 +31,15 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
 #escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage{background:rgba(8,4,12,0.93);z-index:320}
-#bestiary{background:rgba(10,6,2,0.94);z-index:320}
-#bestList{max-height:70vh;overflow-y:auto;padding:0 10px}
-.best-row{display:flex;align-items:center;gap:12px;padding:5px 14px;margin:2px;border:1px solid rgba(120,90,20,0.2);min-width:340px}
-.best-row canvas{image-rendering:pixelated;flex:0 0 auto}
-.best-name{color:#ddaa00;font-size:10px;letter-spacing:2px}
-.best-desc{color:#887744;font-size:9px;line-height:1.5;max-width:280px}
+#bestiary{background:#0c0803;z-index:320;justify-content:flex-start;padding:28px 0;overflow-y:auto}
+#bestiary .menu-title{font-size:22px;margin-bottom:10px}
+#bestList{display:grid;grid-template-columns:repeat(auto-fill,minmax(400px,1fr));gap:10px;width:92vw;max-width:1250px;padding:0 10px}
+.best-row{display:flex;align-items:center;gap:16px;padding:12px 18px;border:1px solid rgba(120,90,20,0.25);background:rgba(30,22,8,0.35)}
+.best-row canvas{image-rendering:pixelated;flex:0 0 auto;width:66px;height:66px}
+.best-name{color:#ddaa00;font-size:13px;letter-spacing:2px;margin-bottom:4px}
+.best-desc{color:#998855;font-size:11px;line-height:1.55}
 .best-row.unknown .best-name{color:#554433}
-.best-row.unknown .best-desc{color:#3a3226}
+.best-row.unknown .best-desc{color:#453d2c}
 .diff-btn{padding:6px 14px;font-size:9px;color:#776633;border:1px solid rgba(120,90,20,0.3);cursor:pointer;letter-spacing:2px;transition:all 0.15s}
 .diff-btn.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage .menu-item{font-size:9px;padding:6px 24px}
@@ -1258,7 +1259,8 @@ class Drone {
       else {
         const dx=this.attackTarget.x+8-this.x, dy=this.attackTarget.y+8-this.y;
         const d=Math.hypot(dx,dy);
-        if (d>3) { const sm=DroneStats.droneSpd; this.x+=dx/d*2.5*sm; this.y+=dy/d*2.5*sm }
+        const rush=CS.rush||1;  // soldiers charge in ahead of the workers
+        if (d>3) { const sm=DroneStats.droneSpd; this.x+=dx/d*2.5*sm*rush; this.y+=dy/d*2.5*sm*rush }
       }
       return;
     }
@@ -1291,9 +1293,10 @@ class Drone {
         // Scan for a resource tile near the queen
         const room=Game.world.rooms[Game.world.curKey];
         if (room) {
-          // Committed foragers roam from wherever they are, and see further
+          // Foragers have sharper eyes for resources than makeshift gatherers;
+          // committed foragers roam from wherever they are and see furthest
           const qtx=((this.committed?this.x:cx)/C.TILE)|0, qty=((this.committed?this.y:cy)/C.TILE)|0;
-          const R=this.committed?14:8;
+          const R=this.committed?16:(this.caste==='forager'?13:8);
           const rW=room.rw||C.ROOM_W, rH=room.rh||C.ROOM_H;
           let best=null,bd=1e9;
           for(let ty=Math.max(0,qty-R);ty<=Math.min(rH-1,qty+R);ty++)
@@ -1334,7 +1337,7 @@ class Drone {
 // Caste table: fights = enters attack state; range = engage distance from queen
 Drone.CASTES = {
   worker:  {col:'#00ccff', hpBonus:0, atkMul:1, orbitMul:1,   fights:true,  range:65},
-  soldier: {col:'#ff4433', hpBonus:1, atkMul:2, orbitMul:1,   fights:true,  range:80},
+  soldier: {col:'#ff4433', hpBonus:1, atkMul:2, orbitMul:1,   fights:true,  range:115, rush:1.35},
   nurse:   {col:'#44ff88', hpBonus:0, atkMul:0, orbitMul:0.7, fights:false, range:0},
   forager: {col:'#ffcc44', hpBonus:0, atkMul:0, orbitMul:1,   fights:false, range:0},
   guard:   {col:'#5588ff', hpBonus:1, atkMul:1, orbitMul:1.8, fights:true,  range:95}
@@ -2953,6 +2956,37 @@ function buildRooms() {
       {portalX:48,portalY:6,target:'5,0',spawnX:5*C.TILE,spawnY:21*C.TILE}
     ]
   };
+
+  // ==== LINEAR HIVE ====
+  // The hive is a single path: every room has one entrance and one exit
+  // (the first room only an exit, the Wasp Nest only an entrance).
+  // All hand-authored portals are stripped and doorways re-placed.
+  const CHAIN=['0,0','0,-1','-1,0','1,-1','1,0','2,0','2,-1','2,1','1,1','3,0','0,1','-1,1','3,1','4,1','0,2','4,0','5,-1','5,0'];
+  const findFloor=(room,fromWest)=>{
+    const W=room.rw,H=room.rh,cy=(H/2)|0;
+    const step=fromWest?1:-1;
+    for(let x=fromWest?2:W-3;fromWest?x<W-2:x>1;x+=step){
+      for(const dy of [0,-1,1,-2,2,-3,3,-4,4]){
+        const y=cy+dy;
+        if(y<1||y>=H-1)continue;
+        if(room.tiles[y]&&room.tiles[y][x]===0&&room.tiles[y][x+step]===0)return{x,y};
+      }
+    }
+    return {x:(W/2)|0,y:cy};
+  };
+  for(const k of CHAIN){
+    const rm=World.rooms[k];
+    for(let y=0;y<rm.rh;y++)for(let x=0;x<rm.rw;x++)if(rm.tiles[y][x]===10)rm.tiles[y][x]=0;
+    rm.transitions=[];
+  }
+  for(let i=0;i<CHAIN.length-1;i++){
+    const A=World.rooms[CHAIN[i]], B=World.rooms[CHAIN[i+1]];
+    const ex=findFloor(A,false), en=findFloor(B,true);
+    A.tiles[ex.y][ex.x]=10;
+    B.tiles[en.y][en.x]=10;
+    A.transitions.push({portalX:ex.x,portalY:ex.y,target:CHAIN[i+1],spawnX:(en.x+1)*C.TILE,spawnY:en.y*C.TILE});
+    B.transitions.push({portalX:en.x,portalY:en.y,target:CHAIN[i],spawnX:(ex.x-1)*C.TILE,spawnY:ex.y*C.TILE});
+  }
 }
 
 // ======================== MAIN GAME ========================

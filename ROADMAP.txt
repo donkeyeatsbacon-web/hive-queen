@@ -454,5 +454,20 @@ PROGRESS LOG
             then silhouettes; Escape returns to pause; debut audit per
             room. (Fixed: stopImmediatePropagation needed for Escape;
             mis-targeted Royal Gardens edit corrected.)
+2026-07-08  Linear hive (player request): dungeon-crawl graph replaced
+            by a single 18-room path — buildRooms now strips all
+            authored portals and re-chains rooms in debut/difficulty
+            order (Queen's Chamber -> ... -> Throne Approach -> Wasp
+            Nest), auto-placing east-exit/west-entrance doorways on
+            valid floor; every room has one entrance + one exit (ends
+            have one portal), back-travel allowed. Verified: 17/17
+            forward hops through real transitions + back hop, clean
+            structure audit.
+2026-07-08  Bestiary is now a full-screen page (opaque, grid layout,
+            66px thumbnails, larger text). Caste senses (player
+            request): foragers spot resources at 13 tiles vs workers'
+            8 (committed 16); soldiers sense threats at 115px vs 65
+            and rush attacks at 1.35x (verified 43px vs 60px closing
+            race over 20 frames).
 
 ================================================================================

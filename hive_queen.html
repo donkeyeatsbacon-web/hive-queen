@@ -819,45 +819,154 @@ const Difficulty = {
 };
 Difficulty.load();
 
+// ======================== CINEMATIC CARDS ========================
+// A reusable frozen card sequence (the caste showcase, the drone-cap
+// explainer, ...). While active the hive is paused. Page with Space; HOLD X
+// to skip the whole thing — which permanently turns OFF tutorials AND
+// new-enemy cutaways.
+const Cinematic = {
+  active:false, cards:[], idx:0, t:0, skipHold:0, onDone:null,
+  DUR:720, SKIP:54,   // ~12s per card auto-advance; ~0.9s hold to skip
+  _mm(show){ const mm=document.getElementById('minimap'); if(mm)mm.style.display=show?'':'none'; },
+  play(cards, onDone){
+    if(!cards||!cards.length){ if(onDone)onDone(false); return; }
+    this.active=true; this.cards=cards; this.idx=0; this.t=0; this.skipHold=0; this.onDone=onDone||null;
+    this._mm(false);
+  },
+  _finish(skipped){
+    this.active=false; this.cards=[]; this._mm(true);
+    const cb=this.onDone; this.onDone=null;
+    if(cb) cb(!!skipped);
+  },
+  _next(){ this.idx++; this.t=0; Sfx.play('menuSel'); if(this.idx>=this.cards.length) this._finish(false); },
+  _skip(){
+    // Opt out entirely: kill tutorials AND new-enemy cutaways for good
+    try{
+      localStorage.setItem('hive_queen_tutorial_done','1');
+      localStorage.setItem('hive_queen_intros_off','1');
+      localStorage.setItem('hive_queen_cap_seen','1');
+    }catch(e){}
+    Bestiary.introsOff=true;
+    Tutorial.active=false;
+    Game.showPopup('TUTORIALS & CUTAWAYS OFF');
+    this._finish(true);
+  },
+  update(){
+    if(!this.active) return;
+    this.t++;
+    if(Input.held('KeyX')){ if(++this.skipHold>=this.SKIP){ this._skip(); return } }
+    else this.skipHold=0;
+    const dur=(this.cards[this.idx]||{}).dur||this.DUR;
+    if(this.t>18&&(Input.pressed('Space')||Input.pressed('KeyZ')||Input.pressed('Enter')||Input.pressed('KeyE'))) this._next();
+    else if(this.t>dur) this._next();
+  },
+  draw(c){
+    if(!this.active) return;
+    const card=this.cards[this.idx]; if(!card) return;
+    if(card.render) card.render(c, this.t);
+    this._chrome(c);
+  },
+  _chrome(c){
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const pulse=Math.sin(this.t*0.12)*0.3+0.7;
+    c.save(); c.textAlign='center';
+    if(this.t>18){
+      c.fillStyle='rgba(221,170,0,'+pulse.toFixed(2)+')'; c.font='bold 7px monospace';
+      c.fillText(this.idx>=this.cards.length-1?'SPACE — CONTINUE':'SPACE — NEXT', cx, H-16);
+    }
+    // hold-X-to-skip meter, top of screen
+    const frac=Math.min(1,this.skipHold/this.SKIP);
+    c.fillStyle=frac>0?'#ff6644':'#6a4a28'; c.font='6px monospace';
+    c.fillText(frac>0?'SKIPPING…':'HOLD X TO SKIP ALL', cx, 9);
+    if(frac>0){ c.fillStyle='rgba(60,20,10,0.9)'; c.fillRect(cx-30,12,60,3); c.fillStyle='#ff5533'; c.fillRect(cx-30,12,60*frac,3); }
+    if(this.cards.length>1){
+      const dw=this.cards.length*6-3;
+      for(let i=0;i<this.cards.length;i++){
+        c.fillStyle=i<this.idx?'#8a6a28':i===this.idx?'rgba(221,170,0,'+pulse.toFixed(2)+')':'#3a3018';
+        c.fillRect(cx-dw/2+i*6,H-8,3,3);
+      }
+    }
+    c.restore();
+  },
+  // ---- Card renderers ----
+  drawCasteCard(c, card, t){
+    const col=(Drone.CASTES[card.caste]||{}).col||'#ddaa00';
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,t/16);
+    c.save();
+    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#886622';
+    c.fillText('MEET YOUR SWARM', cx, 22);
+    c.globalAlpha=0.16*ease; c.fillStyle=col; c.beginPath(); c.arc(cx,74,36,0,Math.PI*2); c.fill();
+    c.globalAlpha=0.45*ease; c.strokeStyle=col; c.lineWidth=1; c.beginPath(); c.arc(cx,74,32,0,Math.PI*2); c.stroke();
+    c.globalAlpha=1;
+    Tutorial._spr(c, card.caste, cx, 74, 9*(0.5+0.5*ease), t);
+    c.fillStyle=col; c.font='bold 12px monospace'; c.fillText(card.name, cx, 118);
+    c.fillStyle='#aa8855'; c.font='7px monospace'; c.fillText(card.role, cx, 130);
+    c.fillStyle='#ccb488'; c.font='7px monospace';
+    let ly=148; for(const ln of card.lines){ c.fillText(ln, cx, ly); ly+=11; }
+    c.restore();
+  },
+  drawCapCard(c, t){
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,t/16);
+    const pulse=Math.sin(t*0.18)*0.35+0.6;
+    c.save();
+    c.fillStyle='rgba(8,3,2,0.95)'; c.fillRect(0,0,W,H);
+    c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#aa5533';
+    c.fillText('THE SWARM IS FULL', cx, 22);
+    // red pulsing cap ring behind a worker drone
+    c.globalAlpha=(0.2+pulse*0.25)*ease; c.fillStyle='#ff3322'; c.beginPath(); c.arc(cx,74,36,0,Math.PI*2); c.fill();
+    c.globalAlpha=(0.5+pulse*0.3)*ease; c.strokeStyle='#ff4433'; c.lineWidth=1.5; c.beginPath(); c.arc(cx,74,32,0,Math.PI*2); c.stroke();
+    c.globalAlpha=1;
+    Tutorial._spr(c, 'worker', cx, 74, 9*(0.5+0.5*ease), t);
+    c.fillStyle='rgba(255,70,50,'+(0.6+pulse*0.4).toFixed(2)+')'; c.font='bold 12px monospace';
+    c.fillText(C.DRONE_CAP+' / '+C.DRONE_CAP+'   MAX', cx, 118);
+    c.fillStyle='#cc9977'; c.font='7px monospace';
+    const lines=[
+      'Your hive is capped at '+C.DRONE_CAP+' drones.',
+      'No NEW drones hatch beyond this.',
+      'But surplus you breed is not wasted —',
+      'each one DOUBLES a living drone of that',
+      'caste. Temporary: it dies with the drone.'
+    ];
+    let ly=134; for(const ln of lines){ c.fillText(ln, cx, ly); ly+=11; }
+    c.restore();
+  }
+};
+
 // ======================== TUTORIAL (first run only) ========================
-// Two phases: 'cards' — a frozen showcase that zooms in on each caste and
-// explains the worker-driven upgrade economy — then 'steps', the hands-on
-// prompts that advance on the player's real actions.
+// Opens with a frozen caste showcase (via Cinematic), then hands off to the
+// hands-on 'steps' that advance on the player's real actions.
 const Tutorial = {
-  active:false, phase:'cards', cardIdx:0, cardT:0,
+  active:false, phase:'intro',
   step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false,
-  CARDS:[
-    {kind:'caste', caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
+  CASTE_CARDS:[
+    {caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
       'Fights alongside the swarm.',
       'The ONLY caste you can SPEND on',
       'upgrades — or eat to heal.',
       'Breed these in bulk.']},
-    {kind:'caste', caste:'soldier', name:'SOLDIER', role:'shock trooper', lines:[
+    {caste:'soldier', name:'SOLDIER', role:'shock trooper', lines:[
       '2x attack damage, +1 HP.',
       'Charges in ahead of the swarm.',
       "Refuses to be eaten.",
       'Permanent — cannot be spent.']},
-    {kind:'caste', caste:'nurse',   name:'NURSE',   role:'field medic', lines:[
+    {caste:'nurse',   name:'NURSE',   role:'field medic', lines:[
       'Does not fight.',
       'Slowly heals the queen —',
       'more nurses heal faster.',
       'Permanent — cannot be spent.']},
-    {kind:'caste', caste:'forager', name:'FORAGER', role:'gatherer', lines:[
+    {caste:'forager', name:'FORAGER', role:'gatherer', lines:[
       'Does not fight.',
       'Auto-harvests nearby honey',
       'and royal jelly for you.',
       'Permanent — cannot be spent.']},
-    {kind:'caste', caste:'guard',   name:'GUARD',   role:'bodyguard', lines:[
+    {caste:'guard',   name:'GUARD',   role:'bodyguard', lines:[
       'Wide orbit shield, +1 HP.',
       'Intercepts threats first,',
       'guarding the queen.',
-      'Permanent — cannot be spent.']},
-    {kind:'upgrade', name:'THE BREED MENU', role:'how the hive grows stronger', lines:[
-      'Slain enemies leave a CORPSE.',
-      'Stand on it and press SPACE.',
-      'SPEND WORKERS to permanently upgrade',
-      'a stat (+1% each) — or breed new drones.',
-      'Only workers can be spent. Specialists are forever.']}
+      'Permanent — cannot be spent.']}
   ],
   STEPS:[
     'MOVE YOUR QUEEN WITH W A S D',
@@ -873,13 +982,16 @@ const Tutorial = {
     'THE SQUAD ACTS ON ITS OWN — PRESS − TO RECALL IT',
     'STEER THE SWARM ONTO THE QUEEN TO REJOIN · V · C · TAB'
   ],
-  _mm(show){ const mm=document.getElementById('minimap'); if(mm)mm.style.display=show?'':'none'; },
   start() {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
-    this.active=true; this.phase='cards'; this.cardIdx=0; this.cardT=0;
+    this.active=true; this.phase='intro';
     this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false;
+    const cards=this.CASTE_CARDS.map(cd=>({dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCasteCard(c,cd,t)}));
+    Cinematic.play(cards, skipped=>{ if(!skipped) this._beginSteps(); });
+  },
+  _beginSteps() {
+    this.phase='steps'; this.step=0; this.timer=0; this.moved=0;
     this._lx=Game.queen.x; this._ly=Game.queen.y;
-    this._mm(false);  // keep the showcase clean
   },
   complete() {
     this.active=false;
@@ -887,24 +999,16 @@ const Tutorial = {
     Game.showPopup('THE HIVE IS YOURS, MY QUEEN');
     Sfx.play('fanfare');
   },
-  _nextCard() {
-    this.cardIdx++; this.cardT=0; Sfx.play('menuSel');
-    if(this.cardIdx>=this.CARDS.length){
-      this.phase='steps'; this.step=0; this.timer=0; this.moved=0;
-      this._lx=Game.queen.x; this._ly=Game.queen.y;
-      this._mm(true);
-    }
-  },
   _advance() { this.step++; this.timer=0; Sfx.play('menuSel'); if(this.step>=this.STEPS.length) this.complete() },
+  // Fake drone used to render a caste sprite large on the showcase cards
+  _spr(c, caste, cx, cy, sc, frame) {
+    c.save(); c.imageSmoothingEnabled=false;
+    c.translate(cx,cy); c.scale(sc,sc);
+    Spr.drone(c,{alive:true,x:-2,y:-1.5,frame:frame||0,state:'orbit',caste:caste,committed:false,buffMul:1});
+    c.restore();
+  },
   update() {
-    if(!this.active) return;
-    if(this.phase==='cards') {
-      this.cardT++;
-      const ready=this.cardT>18;
-      if(ready&&(Input.pressed('Space')||Input.pressed('KeyX')||Input.pressed('KeyZ')||Input.pressed('Enter')||Input.pressed('KeyE'))) this._nextCard();
-      else if(this.cardT>360) this._nextCard();   // auto-advance after ~6s
-      return;
-    }
+    if(!this.active||this.phase!=='steps') return;
     const q=Game.queen, s=Game.stats||{};
     switch(this.step) {
       case 0:
@@ -925,55 +1029,8 @@ const Tutorial = {
       case 11: if(++this.timer>420) this._advance(); break;
     }
   },
-  // Fake drone used to render a caste sprite large on the showcase cards
-  _spr(c, caste, cx, cy, sc) {
-    c.save(); c.imageSmoothingEnabled=false;
-    c.translate(cx,cy); c.scale(sc,sc);
-    Spr.drone(c,{alive:true,x:-2,y:-1.5,frame:this.cardT,state:'orbit',caste:caste,committed:false,buffMul:1});
-    c.restore();
-  },
-  _drawCard(c) {
-    const card=this.CARDS[this.cardIdx]; if(!card) return;
-    const col=card.caste?((Drone.CASTES[card.caste]||{}).col||'#ddaa00'):'#ddaa00';
-    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
-    const ease=Math.min(1,this.cardT/16);
-    const pulse=Math.sin(this.cardT*0.12)*0.3+0.7;
-    c.save();
-    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
-    c.textAlign='center';
-    c.font='7px monospace'; c.fillStyle='#886622';
-    c.fillText((card.kind==='upgrade'?'HOW UPGRADES WORK':'MEET YOUR SWARM')+'    '+(this.cardIdx+1)+' / '+this.CARDS.length, cx, 15);
-    // caste-colour halo behind the sprite
-    c.globalAlpha=0.16*ease; c.fillStyle=col;
-    c.beginPath(); c.arc(cx,72,36,0,Math.PI*2); c.fill();
-    c.globalAlpha=0.45*ease; c.strokeStyle=col; c.lineWidth=1;
-    c.beginPath(); c.arc(cx,72,32,0,Math.PI*2); c.stroke();
-    c.globalAlpha=1;
-    if(card.kind==='upgrade') {
-      // worker  →  a rising stat: the whole point, drawn
-      this._spr(c,'worker',cx-38,72,7*(0.5+0.5*ease));
-      c.fillStyle='#ddaa00'; c.font='bold 14px monospace'; c.fillText('→',cx,78);
-      for(let i=0;i<3;i++){ c.fillStyle='rgba(255,205,60,'+((0.5+i*0.2)*ease).toFixed(2)+')'; const bh=5+i*7; c.fillRect(cx+22+i*9, 80-bh, 6, bh); }
-    } else {
-      this._spr(c,card.caste,cx,72,9*(0.5+0.5*ease));
-    }
-    c.fillStyle=col; c.font='bold 12px monospace'; c.fillText(card.name, cx, 116);
-    c.fillStyle='#aa8855'; c.font='7px monospace'; c.fillText(card.role, cx, 128);
-    c.fillStyle='#ccb488'; c.font='7px monospace';
-    let ly=146; for(const ln of card.lines){ c.fillText(ln, cx, ly); ly+=11; }
-    if(this.cardT>18){
-      c.fillStyle='rgba(221,170,0,'+pulse.toFixed(2)+')'; c.font='bold 7px monospace';
-      c.fillText(this.cardIdx>=this.CARDS.length-1?'SPACE — ENTER THE HIVE':'SPACE — NEXT', cx, H-14);
-    }
-    const dw=this.CARDS.length*6-3;
-    for(let i=0;i<this.CARDS.length;i++){
-      c.fillStyle=i<this.cardIdx?col:i===this.cardIdx?'rgba(221,170,0,'+pulse.toFixed(2)+')':'#3a3018';
-      c.fillRect(cx-dw/2+i*6,H-8,3,3);
-    }
-    c.restore();
-  },
   draw(c) {
-    if(!this.active||this.phase==='cards') return;   // cards render on top of the HUD, drawn separately
+    if(!this.active||this.phase!=='steps') return;
     const txt=this.STEPS[this.step];
     const pulse=Math.sin(Game.gameFrame*0.08)*0.25+0.75;
     c.save();
@@ -998,6 +1055,7 @@ const Tutorial = {
 // Discovery record persists across runs (its own storage key).
 const Bestiary = {
   seen: {},
+  introsOff: false,   // set when the player holds X to skip a cinematic
   ORDER: ['moth','wasp','robber','beetle','zombiefly','zombie','mite','hornet','bird','hornetQueen'],
   INFO: {
     moth:       {name:'WAX MOTH',          desc:'Fragile, but hungry for wax. It will eat your honeycomb if you let it flutter free.'},
@@ -1011,7 +1069,10 @@ const Bestiary = {
     bird:       {name:'BEE-EATER',         desc:'Death from above. Watch the shadow: it tracks, then locks. Move the moment it locks.'},
     hornetQueen:{name:'THE HORNET QUEEN',  desc:'The rival monarch. Her brood answers her call and her charge shatters wax. Slay her, and the hive is safe.'}
   },
-  load() { try { const d=JSON.parse(localStorage.getItem('hive_queen_bestiary')); if(d&&typeof d==='object')this.seen=d } catch(e) {} },
+  load() {
+    try { const d=JSON.parse(localStorage.getItem('hive_queen_bestiary')); if(d&&typeof d==='object')this.seen=d } catch(e) {}
+    try { this.introsOff = !!localStorage.getItem('hive_queen_intros_off') } catch(e) {}
+  },
   save() { try { localStorage.setItem('hive_queen_bestiary', JSON.stringify(this.seen)) } catch(e) {} },
   mark(t) { if(!this.seen[t]){ this.seen[t]=true; this.save() } }
 };
@@ -1054,6 +1115,8 @@ const BreedMenu = {
   casteKeys: ['worker','soldier','nurse','forager','guard'],
   casteLabels: ['WORKER','SOLDIER','NURSE','FORAGER','GUARD'],
   casteDescs: ['balanced fighter','2x attack, +1 hp, won\'t be eaten','no attack \u2014 slowly heals the queen','no attack \u2014 gathers nearby resources','wide orbit shield, +1 hp'],
+  // First-time guided-menu blurbs, parallel to labels[]
+  guideDescs: ['breed brand-new drones','+1% drone health','+1% drone damage','+1% drone armour','+1% drone speed','+1% your sting damage','+1% your armour','+1% breeding output'],
   inputCooldown: 0,
 
   // Regenerate output: logarithmic bonus — sacrificing your first few drones
@@ -1275,8 +1338,13 @@ const BreedMenu = {
         const out = this.regenOut(this.count);
         const capRoom = Math.max(0, C.DRONE_CAP - Game.drones.length);
         if (out > capRoom) {
-          c.fillStyle = '#fd4';
+          // Swarm is full: the surplus can't hatch \u2014 glow red and pulse to warn
+          const rp = Math.sin(frame*0.18)*0.4+0.6;
+          c.fillStyle = 'rgba(255,60,40,'+rp.toFixed(2)+')';
           c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' workers') + '  \u2192  +' + capRoom + ' new  (' + (out-capRoom) + ' \u2192 x' + C.OVERFLOW_BUFF + ' BUFF)', W/2, py+82);
+          c.font = '6px monospace';
+          c.fillText('\u26a0 SWARM FULL \u2014 NO NEW DRONES BEYOND ' + C.DRONE_CAP, W/2, py+92);
+          c.font = '7px monospace';
         } else {
           c.fillStyle = '#4f4';
           c.fillText('SPEND: ' + this.count + (this.emergency?' HP':' workers') + '  \u2192  +' + out + ' new drones', W/2, py+82);
@@ -1303,13 +1371,17 @@ const BreedMenu = {
     } else if (this.phase === 'caste') {
       c.fillStyle = '#4f4';
       c.fillText('CHOOSE CASTE', W/2, py+14);
-      c.fillStyle = '#887744';
       c.font = '7px monospace';
       const cOut = this.regenOut(this.count);
       const cRoom = Math.max(0, C.DRONE_CAP - Game.drones.length);
-      c.fillText(cOut > cRoom
-        ? 'breeding ' + cRoom + ' + ' + (cOut-cRoom) + ' surplus (x' + C.OVERFLOW_BUFF + ' buff) as...'
-        : 'breeding ' + cOut + ' drones as...', W/2, py+24);
+      if (cOut > cRoom) {
+        const rp = Math.sin(frame*0.18)*0.4+0.6;
+        c.fillStyle = 'rgba(255,60,40,'+rp.toFixed(2)+')';
+        c.fillText('SWARM FULL — ' + cRoom + ' new, ' + (cOut-cRoom) + ' → x' + C.OVERFLOW_BUFF + ' buff as...', W/2, py+24);
+      } else {
+        c.fillStyle = '#887744';
+        c.fillText('breeding ' + cOut + ' drones as...', W/2, py+24);
+      }
       for (let i = 0; i < 5; i++) {
         const sy = py + 38 + i * 22;
         const sel = i === this.casteIdx;
@@ -1342,6 +1414,45 @@ const BreedMenu = {
     Spr._hex(c, px + pw - 10, py + 10, 5); c.stroke();
     Spr._hex(c, px + 10, py + ph - 10, 5); c.stroke();
     Spr._hex(c, px + pw - 10, py + ph - 10, 5); c.stroke();
+
+    // First-time guided overlay (only until the player's first breed)
+    if (typeof Tutorial!=='undefined' && Tutorial.active && !Tutorial.breedConfirmed && !this.emergency) {
+      this._drawGuide(c, px, py, pw, ph, frame);
+    }
+  },
+
+  // Guided-menu overlay: a red don't-run-out-of-workers warning (all phases)
+  // plus, while choosing an upgrade, an arrow + plain-language cost for the
+  // highlighted option.
+  _drawGuide(c, px, py, pw, ph, frame) {
+    const W = C.VIEW_W;
+    const wp = Math.sin(frame*0.16)*0.4+0.6;
+    c.textAlign = 'center';
+    // Big red worker warning across the top
+    c.fillStyle = 'rgba(38,4,2,0.92)'; c.fillRect(W/2-152,1,304,15);
+    c.strokeStyle = 'rgba(255,50,40,'+(0.45+wp*0.5).toFixed(2)+')'; c.lineWidth = 1; c.strokeRect(W/2-152,1,304,15);
+    c.fillStyle = 'rgba(255,90,70,'+(0.6+wp*0.4).toFixed(2)+')'; c.font = 'bold 6px monospace';
+    c.fillText("⚠ DON'T RUN LOW ON WORKERS — YOU'LL SPEND HP TO REBUILD ⚠", W/2, 11);
+    // Per-option arrow + cost, only while choosing the upgrade
+    if (this.phase === 'stat') {
+      const i = this.statIdx, col = this.colors[i];
+      const rowY = py + 32 + i*15 + 2;
+      c.fillStyle = col; c.font = 'bold 9px monospace'; c.textAlign = 'left';
+      c.fillText('◀', px+pw+3, rowY);
+      const bx=16, by=203, bw=W-32, bh=33;
+      c.fillStyle='rgba(20,16,6,0.96)'; c.fillRect(bx,by,bw,bh);
+      c.strokeStyle=col; c.lineWidth=1; c.strokeRect(bx,by,bw,bh);
+      c.textAlign='center';
+      c.fillStyle=col; c.font='bold 7px monospace';
+      c.fillText(this.icons[i]+' '+this.labels[i]+' — '+this.guideDescs[i], W/2, by+13);
+      const eliteMul=(this.corpse&&this.corpse.elite)?1.5:1;
+      const retPct=Math.round(Math.min(0.9,DroneStats.count/2)*eliteMul*100);
+      c.fillStyle='#ccb488'; c.font='6px monospace';
+      c.fillText(i===0
+        ? 'COST: the WORKERS you invest hatch into new drones'
+        : 'COST: spends WORKERS now · ~'+retPct+'% return after hatching', W/2, by+25);
+    }
+    c.textAlign = 'center';
   }
 };
 
@@ -3183,9 +3294,9 @@ const Game = {
       Input.flush();
       return;
     }
-    // Tutorial caste/upgrade showcase freezes the hive until the player pages through it
-    if(Tutorial.active&&Tutorial.phase==='cards'){
-      Tutorial.update();
+    // A cinematic (caste showcase, drone-cap explainer) freezes the hive until dismissed
+    if(Cinematic.active){
+      Cinematic.update();
       Input.flush();
       if(this.popupTimer>0)this.popupTimer--;
       return;
@@ -3428,6 +3539,7 @@ const Game = {
           if(buffed>0) this.showPopup('SWARM FULL ('+C.DRONE_CAP+') — '+buffed+' SURPLUS EMPOWERED THE HIVE (x'+C.OVERFLOW_BUFF+')');
           else this.showPopup('SWARM FULL ('+C.DRONE_CAP+') — SURPLUS LOST, DRONES ALREADY MAXED');
         }
+        if(this.drones.length>=C.DRONE_CAP) this._capReached();
       }
     }
 
@@ -3550,6 +3662,7 @@ const Game = {
       } else {
         this.showPopup('SWARM FULL — EVERY DRONE ALREADY MAXED');
       }
+      this._capReached();
     } else if(Input.regenDrone()&&!BreedMenu.active&&this.royalJelly<=0) {
       this.showPopup('NO ROYAL JELLY');
     }
@@ -3625,8 +3738,9 @@ const Game = {
       Music.setIntensity(en.length*0.06 + ag*0.2 + (q.hp<=2?0.35:0) + (en.some(e=>e.isBoss)?0.6:0));
     }
 
-    // New threat on screen? Zoom in and introduce it.
-    if(this.gameFrame%10===0&&!this.world.transitioning){
+    // New threat on screen? Zoom in and introduce it. (Skipped if the player
+    // turned cutaways off by skipping a cinematic.)
+    if(this.gameFrame%10===0&&!this.world.transitioning&&!Bestiary.introsOff){
       for(const e of this.enemies){
         if(!e.alive)continue;
         const t=e.isBoss?'hornetQueen':e.type;
@@ -3661,6 +3775,16 @@ const Game = {
 
   addFloat(x,y,txt,col) {
     (this.floats||(this.floats=[])).push({x,y,txt:String(txt),col,life:38,vy:-0.7});
+  },
+
+  // First time the swarm ever fills the cap, play a one-time explainer cinematic
+  // (unless the player turned cutaways off by skipping a tutorial).
+  _capReached() {
+    let seen=false; try{ seen=!!localStorage.getItem('hive_queen_cap_seen') }catch(e){}
+    if(seen) return;
+    try{ localStorage.setItem('hive_queen_cap_seen','1') }catch(e){}
+    if(Bestiary.introsOff||Cinematic.active) return;
+    Cinematic.play([{dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCapCard(c,t)}]);
   },
 
   // Drones bred past the cap can't hatch, so their vigour pours into the living
@@ -4032,8 +4156,8 @@ const Game = {
     // Minimap
     this._drawMinimap();
 
-    // Tutorial caste/upgrade showcase — drawn last so it sits above the HUD
-    if(Tutorial.active&&Tutorial.phase==='cards') Tutorial._drawCard(c);
+    // Cinematic cards — drawn last so they sit above the HUD
+    if(Cinematic.active) Cinematic.draw(c);
   },
 
   _drawMinimap() {

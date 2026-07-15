@@ -76,7 +76,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
     <div>&#x25BC; <span style="color:#cc9922">CASTES</span> — regenerated drones can hatch as soldiers, nurses, foragers or guards</div>
     <div>&#x25BC; <span style="color:#cc9922">PHEROMONES</span> — press Tab to switch swarm stance: DEFEND / HUNT / HARVEST</div>
-    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrows steer the swarm; 6-0 select a caste (6 soldiers, 7 nurses, 8 foragers, 9 guards, 0 workers), 1-5 take a fraction of it — 6 then 2 sends half the soldiers. Press + to commit the group to act on its own (hunt or harvest room-wide); − recalls all squads</div>
+    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrows steer the swarm; 6-0 select a caste (6 soldiers, 7 foragers, 8 guards, 9 nurses, 0 workers), 1-5 take a fraction of it — 6 then 2 sends half the soldiers. Press + to commit the group to act on its own (hunt or harvest room-wide); − recalls all squads</div>
     <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
     <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
     <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press X to consume a drone and heal (or gain +1 max HP if full)</div>
@@ -1039,7 +1039,7 @@ const Cinematic = {
 // hands-on 'steps' that advance on the player's real actions.
 const Tutorial = {
   active:false, phase:'intro',
-  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false, consumed:false, breedGuideShown:false,
+  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false, consumed:false, breedGuideShown:false, _stance0:null,
   CASTE_CARDS:[
     {caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
       'Fights alongside the swarm.',
@@ -1080,12 +1080,13 @@ const Tutorial = {
     'PRESS 6 — SELECT YOUR SOLDIERS (7-0: OTHER CASTES)',
     'RALLY THEM OUT (ARROWS) · PRESS + TO COMMIT THE SQUAD',
     'THE SQUAD ACTS ON ITS OWN — PRESS − TO RECALL IT',
-    'STEER THE SWARM ONTO THE QUEEN TO REJOIN · V · C · TAB'
+    'PRESS TAB — SWARM STANCE: DEFEND / HUNT / HARVEST',
+    'STEER THE SWARM ONTO THE QUEEN TO REJOIN · V · C'
   ],
   start() {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
     this.active=true; this.phase='intro';
-    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false; this.consumed=false; this.breedGuideShown=false;
+    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false; this.consumed=false; this.breedGuideShown=false; this._stance0=null;
     const cards=this.CASTE_CARDS.map(cd=>({dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCasteCard(c,cd,t)}));
     Cinematic.play(cards, skipped=>{ if(!skipped) this._beginSteps(); });
   },
@@ -1131,7 +1132,11 @@ const Tutorial = {
       case 9: if(Game.swarmSel&&Game.swarmSel.caste) this._advance(); break;   // any caste counts — no softlock if soldiers died
       case 10: if(Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;
       case 11: if(!Game.drones.some(d=>d.alive&&d.committed)) this._advance(); break;  // − or room change
-      case 12: if(++this.timer>420) this._advance(); break;
+      case 12:  // pheromone stance — advance once the player cycles it (long fallback so it can't softlock)
+        if(this._stance0==null) this._stance0=Game.stance;
+        if(Game.stance!==this._stance0 || ++this.timer>1200) this._advance();
+        break;
+      case 13: if(++this.timer>420) this._advance(); break;
     }
   },
   draw(c) {
@@ -3522,7 +3527,7 @@ const Game = {
     // === SWARM COMMAND ===
     // 6-0 select a caste (press again to deselect); 1-5 then take a fraction
     // of the current scope — so 6 then 2 commands half the soldiers.
-    const CASTE_KEYS={Digit6:'soldier',Digit7:'nurse',Digit8:'forager',Digit9:'guard',Digit0:'worker'};
+    const CASTE_KEYS={Digit6:'soldier',Digit7:'forager',Digit8:'guard',Digit9:'nurse',Digit0:'worker'};
     const CASTE_PLURAL={soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'};
     for(let n=1;n<=5;n++){
       if(Input.pressed('Digit'+n)){

@@ -533,15 +533,19 @@ const Spr = {
       }
       this._bgCache[roomKey]=cache;
     }
-    c.drawImage(cache,0,0,C.VIEW_W,C.VIEW_H);
+    // Anchor to the camera so the backdrop fills the whole viewport as the
+    // queen scrolls (drawBg runs inside translate(-camX,-camY), so drawing at
+    // world (camX,camY) lands at screen origin). cx,cy = camera world pos.
+    cx=cx||0; cy=cy||0;
+    c.drawImage(cache,cx,cy,C.VIEW_W,C.VIEW_H);
     // Floating pollen (cheap, stays dynamic)
     c.save();
     for(let i=0;i<10;i++){
       const dx=(Math.sin(frame*0.006+i*2.3)*0.5+0.5)*C.VIEW_W;
       const dy=(Math.cos(frame*0.004+i*1.9)*0.5+0.5)*C.VIEW_H;
       c.globalAlpha=Math.sin(frame*0.012+i)*0.15+0.1;
-      c.fillStyle=p.acc;c.fillRect(dx,dy,1,1);
-      if(i<4)c.fillRect(dx+1,dy,1,1);
+      c.fillStyle=p.acc;c.fillRect(cx+dx,cy+dy,1,1);
+      if(i<4)c.fillRect(cx+dx+1,cy+dy,1,1);
     }
     c.globalAlpha=1;c.restore();
   },

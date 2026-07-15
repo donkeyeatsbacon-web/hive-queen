@@ -997,6 +997,35 @@ const Cinematic = {
     ];
     let ly=134; for(const ln of lines){ c.fillText(ln, cx, ly); ly+=11; }
     c.restore();
+  },
+  // One card per breed-menu option: zoom in on its glyph and explain it + cost
+  BREED_EFFECT: ['Breed brand-new drones.','+1% drone health.','+1% drone damage.','+1% drone armour.','+1% drone speed.','+1% your sting damage.','+1% your armour.','+1% breeding output.'],
+  playBreedGuide(){
+    const cards=BreedMenu.labels.map((lb,i)=>{
+      const opt={icon:BreedMenu.icons[i], name:lb, color:BreedMenu.colors[i], effect:this.BREED_EFFECT[i],
+        cost:i===0?'Costs the WORKERS you invest to hatch them.':'Costs WORKERS now — most return after hatching.'};
+      return {dur:this.DUR, render:(c,t)=>this.drawUpgradeCard(c,t,opt)};
+    });
+    this.play(cards);
+  },
+  drawUpgradeCard(c, t, opt){
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,t/16);
+    c.save();
+    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#886622';
+    c.fillText('THE BREED MENU', cx, 22);
+    // colour halo + big zoomed glyph
+    c.globalAlpha=0.16*ease; c.fillStyle=opt.color; c.beginPath(); c.arc(cx,72,34,0,Math.PI*2); c.fill();
+    c.globalAlpha=0.45*ease; c.strokeStyle=opt.color; c.lineWidth=1; c.beginPath(); c.arc(cx,72,30,0,Math.PI*2); c.stroke();
+    c.globalAlpha=1;
+    c.fillStyle=opt.color; c.font='bold '+Math.round(30*(0.55+0.45*ease))+'px monospace';
+    c.fillText(opt.icon, cx, 84);
+    c.font='bold 12px monospace'; c.fillText(opt.name, cx, 116);
+    c.fillStyle='#ccb488'; c.font='7px monospace';
+    c.fillText(opt.effect, cx, 134);
+    c.fillStyle='#e6b84a'; c.fillText(opt.cost, cx, 148);
+    c.restore();
   }
 };
 
@@ -1005,7 +1034,7 @@ const Cinematic = {
 // hands-on 'steps' that advance on the player's real actions.
 const Tutorial = {
   active:false, phase:'intro',
-  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false, consumed:false,
+  step:0, timer:0, moved:0, _lx:0, _ly:0, breedConfirmed:false, consumed:false, breedGuideShown:false,
   CASTE_CARDS:[
     {caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
       'Fights alongside the swarm.',
@@ -1051,7 +1080,7 @@ const Tutorial = {
   start() {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
     this.active=true; this.phase='intro';
-    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false; this.consumed=false;
+    this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false; this.consumed=false; this.breedGuideShown=false;
     const cards=this.CASTE_CARDS.map(cd=>({dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCasteCard(c,cd,t)}));
     Cinematic.play(cards, skipped=>{ if(!skipped) this._beginSteps(); });
   },
@@ -1206,6 +1235,11 @@ const BreedMenu = {
     this.maxCount = maxDrones;
     this.statIdx = 0;
     Sfx.play('menuOpen');
+    // First time the breed menu opens in the tutorial, zoom through each option
+    if (!isEmergency && typeof Tutorial!=='undefined' && Tutorial.active && !Tutorial.breedGuideShown && !Bestiary.introsOff) {
+      Tutorial.breedGuideShown = true;
+      Cinematic.playBreedGuide();
+    }
   },
 
   close() { this.active = false; this.corpse = null; this.emergency = false; },
@@ -1492,38 +1526,17 @@ const BreedMenu = {
     }
   },
 
-  // Guided-menu overlay: a red don't-run-out-of-workers warning (all phases)
-  // plus, while choosing an upgrade, an arrow + plain-language cost for the
-  // highlighted option.
+  // Guided-menu overlay: a red don't-run-out-of-workers warning. The per-option
+  // explanations now play as a zoom-in cinematic when the menu first opens
+  // (Cinematic.playBreedGuide), so no bottom box here.
   _drawGuide(c, px, py, pw, ph, frame) {
     const W = C.VIEW_W;
     const wp = Math.sin(frame*0.16)*0.4+0.6;
     c.textAlign = 'center';
-    // Big red worker warning across the top
     c.fillStyle = 'rgba(38,4,2,0.92)'; c.fillRect(W/2-152,1,304,15);
     c.strokeStyle = 'rgba(255,50,40,'+(0.45+wp*0.5).toFixed(2)+')'; c.lineWidth = 1; c.strokeRect(W/2-152,1,304,15);
     c.fillStyle = 'rgba(255,90,70,'+(0.6+wp*0.4).toFixed(2)+')'; c.font = 'bold 6px monospace';
     c.fillText("⚠ DON'T RUN LOW ON WORKERS — YOU'LL SPEND HP TO REBUILD ⚠", W/2, 11);
-    // Per-option arrow + cost, only while choosing the upgrade
-    if (this.phase === 'stat') {
-      const i = this.statIdx, col = this.colors[i];
-      const rowY = py + 32 + i*15 + 2;
-      c.fillStyle = col; c.font = 'bold 9px monospace'; c.textAlign = 'left';
-      c.fillText('◀', px+pw+3, rowY);
-      const bx=16, by=203, bw=W-32, bh=33;
-      c.fillStyle='rgba(20,16,6,0.96)'; c.fillRect(bx,by,bw,bh);
-      c.strokeStyle=col; c.lineWidth=1; c.strokeRect(bx,by,bw,bh);
-      c.textAlign='center';
-      c.fillStyle=col; c.font='bold 7px monospace';
-      c.fillText(this.icons[i]+' '+this.labels[i]+' — '+this.guideDescs[i], W/2, by+13);
-      const eliteMul=(this.corpse&&this.corpse.elite)?1.5:1;
-      const retPct=Math.round(Math.min(0.9,DroneStats.count/2)*eliteMul*100);
-      c.fillStyle='#ccb488'; c.font='6px monospace';
-      c.fillText(i===0
-        ? 'COST: the WORKERS you invest hatch into new drones'
-        : 'COST: spends WORKERS now · ~'+retPct+'% return after hatching', W/2, by+25);
-    }
-    c.textAlign = 'center';
   }
 };
 
@@ -1629,8 +1642,8 @@ class Drone {
           if (d>3) { const sm=DroneStats.droneSpd; this.x+=dx/d*2*sm; this.y+=dy/d*2*sm }
           else {
             room.tiles[t.ty][t.tx]=0;
-            if (t.tile===4) { Game.honey=Math.min(Game.honey+8,Game.maxHoney); if(Game.stats)Game.stats.honey+=8; Game.addFloat(px,py-4,'+8','#fc4') }
-            else { Game.royalJelly+=2; if(Game.stats)Game.stats.jelly+=2; Game.addFloat(px,py-4,'+2','#b6f') }
+            if (t.tile===4) { Game.honey=Math.min(Game.honey+8,Game.maxHoney); if(Game.stats)Game.stats.honey+=8; Game.addFloat(px,py-4,'+8','#fc4'); Game._playOnce('hive_queen_honey_seen',(gc,gt)=>Cinematic.drawHoneyCard(gc,gt)) }
+            else { Game.royalJelly+=2; if(Game.stats)Game.stats.jelly+=2; Game.addFloat(px,py-4,'+2','#b6f'); Game._playOnce('hive_queen_jelly_seen',(gc,gt)=>Cinematic.drawJellyCard(gc,gt)) }
             Game.particles.emit(px,py,8,t.tile===4?'#ffcc44':'#bb66ff',{speed:2,up:1,life:15,sz:2});
             this.forageTarget=null; this.state='orbit';
             this.forageCd = this.caste==='forager' ? 180 : 320;  // true foragers are quickest
@@ -2544,18 +2557,21 @@ function buildRooms() {
       const cx=r0w/2,cy=r0h/2;
       return Math.pow((x-cx)/(r0w*0.47),2)+Math.pow((y-cy)/(r0h*0.47),2)<1;
     },(x,y) => {
-      // Royal throne cluster on left side (where Queen begins)
-      if(y>=15&&y<=17&&x>=8&&x<=12) return 4;
-      if(y===14&&(x===9||x===10||x===11)) return 4;
-      if(y===18&&(x===9||x===10||x===11)) return 4;
-      if(y===12&&(x===9||x===11)) return 9;
+      // Throne dais where the Queen begins — ORNAMENTAL comb only (not harvestable),
+      // so the player has to fly across the chamber to reach real stores.
+      if(y>=15&&y<=17&&x>=8&&x<=12) return 7;
+      if(y===14&&(x===9||x===10||x===11)) return 7;
+      if(y===18&&(x===9||x===10||x===11)) return 7;
+      // Harvestable stores — center-right, ~20 tiles from the Queen's start
+      if(y>=15&&y<=17&&x>=29&&x<=33) return 4;   // honeycomb block
+      if(y===14&&(x===30||x===32)) return 4;
+      if(y===13&&(x===30||x===32)) return 9;     // royal jelly just above the honey
       // Side comb clusters
       if((x===5||x===45)&&y>=14&&y<=18) return 7;
       if(y===8&&(x===20||x===30)) return 7;
       if(y===24&&(x===20||x===30)) return 7;
-      // Right-side ornamental comb (where the moth patrols)
-      if(y>=4&&y<=6&&x>=38&&x<=42) return 4;
-      if(y===3&&x===40) return 9;
+      // Right-side ornamental comb (where the moth patrols — decorative)
+      if(y>=4&&y<=6&&x>=38&&x<=42) return 7;
       // Honey drips
       if(y===28&&(x===14||x===36)) return 6;
       if(y===4&&x===25) return 6;

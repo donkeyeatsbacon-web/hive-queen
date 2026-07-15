@@ -3884,7 +3884,9 @@ const Game = {
 
     // New threat on screen? Zoom in and introduce it. (Skipped if the player
     // turned cutaways off by skipping a cinematic.)
-    if(this.gameFrame%10===0&&!this.world.transitioning&&!Bestiary.introsOff){
+    // Wait for the room fade-in to finish (transAlpha back to 0) — else the intro
+    // freezes updateTransition mid-fade and the whole zoom renders dark.
+    if(this.gameFrame%10===0&&!this.world.transitioning&&this.world.transAlpha<=0&&!Bestiary.introsOff){
       for(const e of this.enemies){
         if(!e.alive)continue;
         const t=e.isBoss?'hornetQueen':e.type;
@@ -4310,8 +4312,8 @@ const Game = {
     BreedMenu.draw(c, this.gameFrame);
     ConsumeMenu.draw(c);
 
-    // Transition fade
-    if(this.world.transAlpha>0){c.fillStyle=`rgba(0,0,0,${this.world.transAlpha})`;c.fillRect(0,0,C.VIEW_W,C.VIEW_H)}
+    // Transition fade (never dim an active first-encounter zoom)
+    if(this.world.transAlpha>0&&!this.intro){c.fillStyle=`rgba(0,0,0,${this.world.transAlpha})`;c.fillRect(0,0,C.VIEW_W,C.VIEW_H)}
 
     // XP bar
     const xpW=80,xpH=3,xpX=10,xpY=20;

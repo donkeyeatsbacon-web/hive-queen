@@ -1,6 +1,6 @@
 # HIVE QUEEN — Defend the Colony
 
-A top-down minimalist action-roguelike hive defense game. You are **The Queen** — a cybernetic hive mother who commands drone swarms, breeds reinforcements from fallen intruders, upgrades her colony's stats, and defends her hive's resources against realistic bee threats across an 18-room hive, all the way to a multi-phase Hornet Queen boss.
+A top-down minimalist action-roguelike hive defense game. You are **The Queen** — a cybernetic hive mother who commands drone swarms, breeds reinforcements from fallen intruders, upgrades her colony's stats, and defends her hive's resources against realistic bee threats across a 12-room hive, all the way to a multi-phase Hornet Queen boss.
 
 Beyond the core loop, the game includes drone **castes**, a **squad command** system (rally, split, and commit autonomous groups), **pheromone stances**, a **drone cap with overflow-empowerment**, procedural **sound and music**, **save/continue**, a **game-over screen**, three **difficulty modes**, **Royal Lineage** meta-progression between runs, an in-game **bestiary** with first-encounter cinematics, and a skippable, cinematic first-run **tutorial**.
 
@@ -175,16 +175,15 @@ With fewer drones, ALL enemies become more aggressive toward the queen:
 Top-down arena-style rooms with organic elliptical boundaries, variable sizes, and hex portal transitions. The camera follows the queen, scrolling across rooms larger than the screen.
 
 ### Rooms
-The hive is a connected world of **18 rooms**, each with its own palette, layout, resources, and enemy roster. You begin in the **Queen's Chamber** and work outward toward the **Wasp Nest** boss arena.
+The hive is a single linear path of **12 rooms** (a scaled-down proof-of-concept — the codebase defines more, and the path length is just the `CHAIN` array). Each has its own palette, layout, resources, and enemy roster. You begin in the **Queen's Chamber** and work along the chain to the **Wasp Nest** boss arena.
 
-Rooms include: Queen's Chamber (start), Honey Stores, Brood Chamber, Hive Entrance, Deep Comb, Ancient Hive, Sky Tunnel, Royal Gardens, Outer Tunnel, Wasp Nest (boss), Pollen Vaults, Larva Pits, Crystal Combs, Forgotten Brood, Underdeep, Abandoned Comb, Flooded Cell, and Throne Approach.
+The path (in order): Queen's Chamber (start) → Sky Tunnel → Ancient Hive → Royal Gardens → Honey Stores → Brood Chamber → Flooded Cell → Larva Pits → Pollen Vaults → Hive Entrance → Throne Approach → Wasp Nest (boss). Enemy debuts ramp along the way — moth → wasp → robber → beetle → zombie fly → mite → hornet by Hive Entrance.
 
 **Rooms with special rules:**
 - **Queen's Chamber** (start) — honeycomb and royal jelly are placed across the room from the queen's spawn, so you must fly to them and let your foragers gather — teaching the harvest loop.
-- **Abandoned Comb** — dark; visibility is limited to a halo around the queen.
 - **Flooded Cell** — water tiles drag the queen to ~30% speed; flying enemies are unaffected.
 - **Throne Approach** — a gauntlet of pillars, thorns, and hornets leading toward the boss.
-- **Open-air rooms** (Hive Entrance, Sky Tunnel, Royal Gardens, Outer Tunnel) — patrolled by the dive-bombing Bee-Eater Bird.
+- **Open-air rooms** (Hive Entrance, Sky Tunnel, Royal Gardens) — patrolled by the dive-bombing Bee-Eater Bird (which wakes only after the boss is beaten).
 
 ### Hex Portals
 Black pulsing hexagons with golden borders connect rooms. Walk onto a portal to transition to the connected chamber. Rooms have 1-2 portals at their edges. Enemies you clear from a room stay dead for the rest of the run (Empress bonus invaders and boss summons still repopulate).

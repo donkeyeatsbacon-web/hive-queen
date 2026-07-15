@@ -2,7 +2,7 @@
 
 A top-down minimalist action-roguelike hive defense game. You are **The Queen** — a cybernetic hive mother who commands drone swarms, breeds reinforcements from fallen intruders, upgrades her colony's stats, and defends her hive's resources against realistic bee threats across an 18-room hive, all the way to a multi-phase Hornet Queen boss.
 
-Beyond the core loop, the game now includes drone **castes**, a **squad command** system (rally, split, and commit autonomous groups), **pheromone stances**, procedural **sound and music**, **save/continue**, a **game-over screen**, three **difficulty modes**, **Royal Lineage** meta-progression between runs, and a first-run **tutorial**.
+Beyond the core loop, the game includes drone **castes**, a **squad command** system (rally, split, and commit autonomous groups), **pheromone stances**, a **drone cap with overflow-empowerment**, procedural **sound and music**, **save/continue**, a **game-over screen**, three **difficulty modes**, **Royal Lineage** meta-progression between runs, an in-game **bestiary** with first-encounter cinematics, and a skippable, cinematic first-run **tutorial**.
 
 ## Project Structure
 
@@ -42,13 +42,14 @@ The control scheme separates the **queen** (WASD) from the **swarm** (arrow keys
 | Caste — select a whole caste to rally | 6–0 (6 soldiers, 7 nurses, 8 foragers, 9 guards, 0 workers) | — |
 | Commit / recall autonomous squads | `+` commit, `−` recall all | — |
 | Sting / Inject (seed corpse or emergency inject) | Space | ATK button |
-| Consume drone (heal / +1 max HP) | X / Z | EAT button |
+| Consume drone (opens a caste picker; heal / +1 max HP) | X / Z | EAT button |
 | Royal Jelly regen (breed 1 drone for 1 jelly) | V | — |
 | Jelly Shell (spend 3 jelly, absorb next 2 hits) | C | — |
 | Pheromone stance (DEFEND / HUNT / HARVEST) | Tab | — |
+| Skip a cinematic (disables tutorials + cutaways) | Hold X | Hold EAT |
 | Pause | Escape | ESC button |
 
-**Space is context-sensitive:** on a corpse it opens the breed menu (or emergency-inject when you're out of workers); on a resource tile it harvests; otherwise it stings. A corpse within 30px always claims the press.
+**Space is context-sensitive:** on a corpse it opens the breed menu (or emergency-inject when you're out of workers); otherwise it stings. A corpse within 30px always claims the press. **The queen cannot harvest resources** — forager drones do that (see Resource Harvesting).
 
 ## Core Mechanics
 
@@ -69,8 +70,11 @@ Regenerated drones can hatch as one of five castes (chosen in the breed menu). O
 | **Forager** | No | Auto-harvests nearby resource tiles (+8 honey / +2 jelly). |
 | **Guard** | Yes | +1 HP, 1.8× orbit radius, engages threats first at long range. |
 
+### Drone Cap & Overflow
+The swarm is capped at **100 drones**. Breeding past the cap isn't wasted: each surplus drone **doubles a living drone of the same caste** (least-buffed first, up to ×8). This buff is **temporary** — it lives on the individual drone, is never saved, and dies when that drone dies (unlike permanent stat upgrades). Buffed drones wear a pulsing gold aura. The breed menu warns in red when you're at the cap, and the first time you fill it a short cinematic explains the mechanic.
+
 ### Stinger Attack
-The queen's personal weapon (**Space**, when not on a corpse or resource). Deals 2 base damage, boosted by the Queen ATK multiplier. Has a **Desperate Mode** — when the queen has zero drones AND zero usable corpses, the stinger powers up: 4 base damage, faster cooldown, wider hitbox, red plasma visual effect, and a pulsing red aura.
+The queen's personal weapon (**Space**, when not next to a corpse). Deals 2 base damage, boosted by the Queen ATK multiplier. Has a **Desperate Mode** — when the queen has zero drones AND zero usable corpses, the stinger powers up: 4 base damage, faster cooldown, wider hitbox, red plasma visual effect, and a pulsing red aura.
 
 ### Corpse Seeding & Breed Menu
 When an enemy dies, it leaves a corpse (default 60 seconds; scaled by difficulty). Walk near a corpse and press **Space** to open the breed menu. A pulsing prompt appears when you're in range.
@@ -118,18 +122,18 @@ Press **Tab** to cycle the swarm's stance: **DEFEND** (tight orbit, normal engag
 When the queen has no spendable workers (specialists don't count) but HP > 1, she can sacrifice HP on a corpse instead. Opens the breed menu with HP as currency, with a red "EMERGENCY INJECT" UI and live HP preview.
 
 ### Consume Drone
-Press **X / Z** to consume an orbit worker: heals 1 HP, or grants +1 max HP if already full. Soldiers refuse to be eaten.
+Press **X / Z** to consume a drone: heals 1 HP, or grants +1 max HP if already full. This opens a **caste picker** so you choose which caste to spend (soldiers are never listed — they refuse to be eaten). When only one eatable caste is available it consumes directly, skipping the menu.
 
 ### Resource Harvesting
-Rooms contain **honeycomb cells** (amber hexagons) and **royal jelly cells** (purple hexagons). Press **Space** while standing on a resource tile to harvest it:
-- **Honeycomb:** +15 honey, +1 heal
-- **Royal Jelly:** +3 royal jelly
+Rooms contain **honeycomb cells** (amber hexagons) and **royal jelly cells** (purple hexagons). **The queen cannot collect them herself** — resources are gathered by your drones:
+- **Forager drones** auto-harvest resource tiles near the queen (+8 honey / +2 jelly each).
+- The **HARVEST pheromone stance** (Tab) puts every non-nurse drone to gathering.
 
-Resources are harvest-only — no passive generation. Enemies will raid unprotected resources. Forager drones and the HARVEST stance can gather for you automatically.
+Pressing Space on a resource tile just shows a reminder that foragers do the gathering. Resources are harvest-only — no passive generation. Enemies will raid unprotected honeycomb and royal jelly, so keep your foragers alive and defended.
 
 ## Enemy Types
 
-All enemies are realistic bee threats. They target resources first by default, switching to target the queen only when hit by a drone (aggro). Wasps are the exception — they always target the queen.
+All enemies are realistic bee threats. Most target resources first by default, switching to the queen only when hit by a drone (aggro). Two exceptions: **wasps** always target the queen, and the **Varroa Mite** hunts your support drones (foragers and nurses).
 
 ### Core Raiders
 
@@ -137,7 +141,7 @@ All enemies are realistic bee threats. They target resources first by default, s
 |-------|----|-------|--------|----------|
 | **Giant Hornet** | 5 | 0.9 | 2 | Flies. Powerful. Targets resources, switches to queen when aggro'd. Orange-black with mandibles. |
 | **Yellow Jacket Wasp** | 2 | 1.4 | 1 | Flies fast. Always targets the queen regardless of aggro. Yellow-black stripes. |
-| **Varroa Mite** | 6 | 0.3 | 1 | Ground. Very tanky, very slow. Parasitic — targets royal jelly. Reddish-brown with legs. |
+| **Varroa Mite** | 6 | 0.5 | 1 | Ground. Tanky parasite. Hunts your **forager & nurse** drones and devours them on contact, chasing at 2.2× speed; ignores resources. Falls back to creeping at the queen if no support drones remain. Reddish-brown with legs. |
 | **Wax Moth** | 1 | 0.9 | 1 | Flies. Fragile but sneaky. Targets honeycomb. Pale dusty wings with antennae. |
 | **Small Hive Beetle** | 3 | 0.5 | 1 | Ground. Dark shiny shell. Targets both honeycomb and royal jelly. |
 
@@ -154,9 +158,10 @@ Any enemy has a chance (8–18% by difficulty) to spawn as an **elite**: 2× HP,
 The **Wasp Nest** chamber holds a multi-phase boss (60 HP, 3 phases): telegraphed charge attacks (interrupted by walls), summons wasp adds, and an enrage aura below 30% HP. Defeating her triggers the **THE HIVE IS SAFE** victory screen (KEEP PLAYING / TITLE), awards guaranteed royal spoils, and sets a persistent flag so she doesn't respawn.
 
 ### Aggro System
-- Enemies prioritize raiding the nearest resource tile (honeycomb or royal jelly)
+- Most enemies prioritize raiding the nearest resource tile (honeycomb or royal jelly)
 - When hit by a drone, their `aggro` flag activates permanently and they switch to hunting the queen
 - Wasps skip this — they always beeline for the queen
+- Varroa Mites ignore resources entirely and hunt forager/nurse drones instead (queen as fallback)
 - Enemy speed increases when chasing the queen and the drone count is low
 
 ### Aggression Scaling
@@ -175,6 +180,7 @@ The hive is a connected world of **18 rooms**, each with its own palette, layout
 Rooms include: Queen's Chamber (start), Honey Stores, Brood Chamber, Hive Entrance, Deep Comb, Ancient Hive, Sky Tunnel, Royal Gardens, Outer Tunnel, Wasp Nest (boss), Pollen Vaults, Larva Pits, Crystal Combs, Forgotten Brood, Underdeep, Abandoned Comb, Flooded Cell, and Throne Approach.
 
 **Rooms with special rules:**
+- **Queen's Chamber** (start) — honeycomb and royal jelly are placed across the room from the queen's spawn, so you must fly to them and let your foragers gather — teaching the harvest loop.
 - **Abandoned Comb** — dark; visibility is limited to a halo around the queen.
 - **Flooded Cell** — water tiles drag the queen to ~30% speed; flying enemies are unaffected.
 - **Throne Approach** — a gauntlet of pillars, thorns, and hornets leading toward the boss.
@@ -227,12 +233,22 @@ Surviving or winning earns **Royal Lineage** points (stored separately, so death
 Death ends the run with a **THE QUEEN HAS FALLEN** screen: a death-cause message ("Slain by a Giant Hornet in the Brood Chamber"), a stats recap (kills, drones bred, honey/jelly, rooms, level, time), and RETRY / RETURN TO TITLE. Defeating the Hornet Queen shows the victory screen with the option to keep playing.
 
 ### Tutorial
-A first-run, 11-step contextual tutorial teaches movement, stinging, harvesting, breeding, castes, and the full squad workflow (rally → commit → recall). Each step advances on the real action, and it runs once (tracked in localStorage).
+The first-run tutorial has two parts and runs once (tracked in localStorage):
+
+1. **Caste showcase** — a frozen cinematic that zooms in on each of the five castes with its role and traits.
+2. **Hands-on steps** — a 13-step contextual banner covering movement, stinging, foraging, breeding, spending workers, **consuming a drone**, and the full squad workflow (rally → split → commit → recall). Each step advances on the real action.
+
+It's also laced with **first-encounter cinematics** that fire the first time you do a thing: opening the breed menu (a zoom-in on each of the 8 upgrade options and their costs), gathering **honey**, gathering **royal jelly** (covering V-regen and the Jelly Shell), **consuming** a drone (a heart pops in to show the heal), and hitting the **drone cap**.
+
+**Hold X** during any cinematic to skip it — this permanently turns off both the tutorial and all new-enemy cutaways (see Bestiary).
+
+### Bestiary & First-Encounter Cinematics
+The first time each enemy appears on screen, the world freezes and the camera zooms in on it with a short lore blurb (once per creature, persisted across runs). Every discovered creature is recorded in a **Bestiary** you can open from the pause (ESC) menu. Holding X to skip a tutorial cinematic also disables these cutaways for good.
 
 ## Audio
 Fully procedural via the Web Audio API — no asset files, preserving the single-file architecture.
 
-- **Sound effects:** 19 procedural sounds wired into combat, harvesting, breeding/hatching, menus, portals, and death.
+- **Sound effects:** 26 procedural sounds wired into combat, harvesting, breeding/hatching, menus, portals, the boss, discoveries, and death.
 - **Music:** an ambient hive-hum loop (detuned saw + breathing LFO + wing-buzz noise) with a tension layer that rises with enemy count, aggro, and low queen HP.
 - **Mute:** toggle in the pause (ESC) menu; the preference persists to localStorage.
 

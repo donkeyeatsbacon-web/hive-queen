@@ -505,29 +505,30 @@ const Spr = {
     };
     return P[k]||P['0,0'];
   },
-  // Themed background
+  // Themed background. The gradient + honeycomb grid are static per room, so
+  // they're baked once to an offscreen 2x canvas and blitted each frame
+  // (was ~300 hex path+stroke ops per frame). Only the pollen stays dynamic.
+  _bgCache: {},
   drawBg(c, roomKey, frame, cx, cy) {
-    cx=cx||0;cy=cy||0;
     const p=this._pal(roomKey);
-    const bg=c.createLinearGradient(0,0,0,C.VIEW_H);
-    bg.addColorStop(0,p.bg1);bg.addColorStop(1,p.bg2);
-    c.fillStyle=bg;c.fillRect(0,0,C.VIEW_W,C.VIEW_H);
-    // Honeycomb background grid
-    const hR=12,hW=hR*1.732,hH=hR*2;
-    c.save();
-    for(let row=-1;row<C.VIEW_H/(hH*0.75)+1;row++){
-      for(let col=-1;col<C.VIEW_W/hW+1;col++){
-        const ox=row%2===0?0:hW/2;
-        const cx=col*hW+ox, cy=row*hH*0.75;
-        const sd=(col*7+row*13)%17;
-        this._hex(c,cx,cy,hR-1);
-        if(sd<3){c.fillStyle=p.honey;c.fill()}
-        c.strokeStyle=`rgba(80,60,20,${0.06+Math.sin(frame*0.005+col+row)*0.02})`;
-        c.lineWidth=0.5;c.stroke();
+    let cache=this._bgCache[roomKey];
+    if(!cache){
+      cache=document.createElement('canvas'); cache.width=C.VIEW_W*2; cache.height=C.VIEW_H*2;
+      const bc=cache.getContext('2d'); bc.setTransform(2,0,0,2,0,0);
+      const bg=bc.createLinearGradient(0,0,0,C.VIEW_H);
+      bg.addColorStop(0,p.bg1);bg.addColorStop(1,p.bg2);
+      bc.fillStyle=bg;bc.fillRect(0,0,C.VIEW_W,C.VIEW_H);
+      const hR=12,hW=hR*1.732,hH=hR*2;
+      for(let row=-1;row<C.VIEW_H/(hH*0.75)+1;row++)for(let col=-1;col<C.VIEW_W/hW+1;col++){
+        const ox=row%2===0?0:hW/2, hx=col*hW+ox, hy=row*hH*0.75, sd=(col*7+row*13)%17;
+        this._hex(bc,hx,hy,hR-1);
+        if(sd<3){bc.fillStyle=p.honey;bc.fill()}
+        bc.strokeStyle='rgba(80,60,20,0.06)'; bc.lineWidth=0.5; bc.stroke();  // baked mid-shimmer
       }
+      this._bgCache[roomKey]=cache;
     }
-    c.restore();
-    // Floating pollen
+    c.drawImage(cache,0,0,C.VIEW_W,C.VIEW_H);
+    // Floating pollen (cheap, stays dynamic)
     c.save();
     for(let i=0;i<10;i++){
       const dx=(Math.sin(frame*0.006+i*2.3)*0.5+0.5)*C.VIEW_W;
@@ -1748,11 +1749,11 @@ class Drone {
     // Look for nearby enemies (fighting castes only; stance scales the leash;
     // committed squads hunt the whole room)
     if (CS.fights && !this.attackTarget) {
-      const CMD=this.committed?1e9:CS.range*stance.rangeMul;
-      let best=Infinity;
+      const CMD=this.committed?1e9:CS.range*stance.rangeMul, CMDsq=CMD*CMD;
+      let bestSq=Infinity;
       enemies.forEach(e => { if (!e.alive) return;
-        const dq=Math.hypot(e.x+8-cx,e.y+8-cy);
-        if (dq<CMD) { const dd=Math.hypot(e.x-this.x,e.y-this.y); if(dd<best){best=dd;this.attackTarget=e} }
+        const ax=e.x+8-cx, ay=e.y+8-cy, dqSq=ax*ax+ay*ay;  // squared distances — no sqrt in the hot loop
+        if (dqSq<CMDsq) { const bx=e.x-this.x, by=e.y-this.y, ddSq=bx*bx+by*by; if(ddSq<bestSq){bestSq=ddSq;this.attackTarget=e} }
       });
       if (this.attackTarget) { this.state='attack'; return }
     }
@@ -3755,13 +3756,15 @@ const Game = {
     }
 
     // === ENEMY INTERACTIONS ===
+    const qb = q.getBounds();   // queen bounds are invariant across this loop — compute once
     this.enemies.forEach(e => {
       e.update(); if(!e.alive) return;
+      const eb = e.getBounds(); // hoist: reused by every drone + the stinger/contact checks below
 
       // Drone contact → drone dies + stings
       this.drones.forEach(d => {
         if(!d.alive||d.state!=='attack') return;
-        if(Phys.overlap(d.getBounds(),e.getBounds())) {
+        if(Phys.overlap(d.getBounds(),eb)) {
           const casteMul = (Drone.CASTES[d.caste]||{atkMul:1}).atkMul || 1;
           const droneDmg = Math.max(1, Math.round(DroneStats.droneAtk * casteMul * (d.buffMul||1)));
           d.takeDamage(1);
@@ -3778,7 +3781,7 @@ const Game = {
       // Stinger melee (boosted in desperate mode)
       if(q.attacking&&q.attackTimer>6) {
         const atkBounds = q.desperate ? {x:q.facing>0?q.x+q.w-2:q.x-20,y:q.y-2,w:22,h:18} : q.getAttackBounds();
-        if(Phys.overlap(atkBounds,e.getBounds())) {
+        if(Phys.overlap(atkBounds,eb)) {
           const stingerDmg = q.desperate ? Math.max(4, Math.round(4*DroneStats.queenAtk)) : Math.max(2, Math.round(2*DroneStats.queenAtk));
           if(e.hit(stingerDmg)){
             this.screenShake = q.desperate ? 6 : 4;
@@ -3793,7 +3796,7 @@ const Game = {
       }
 
       // Contact damage
-      if(q.invincible<=0&&Phys.overlap(q.getBounds(),e.getBounds())) {
+      if(q.invincible<=0&&Phys.overlap(qb,eb)) {
         const qDmg=Math.max(1,Math.round(e.damage/DroneStats.queenDef));
         if(this.damageQueen(qDmg,e.type,e.elite)){
           q.vx=(q.x<e.x)?-C.KNOCKBACK:C.KNOCKBACK;
@@ -4158,39 +4161,44 @@ const Game = {
 
   _updateHUD() {
     const q=this.queen;
+    // cache DOM refs + last-written strings; only touch the DOM when they change
+    const H=this._hud||(this._hud={
+      health:document.getElementById('healthDisplay'),
+      wave:document.getElementById('waveBar'),
+      popup:document.getElementById('lootPopup'),
+      lastHealth:'', lastWave:'', lastPopup:''
+    });
+    // single pass over drones for the counts the HUD needs
+    let aliveDrones=0, committed=0;
+    for(const d of this.drones){ if(d.alive){ aliveDrones++; if(d.committed) committed++; } }
+
     let hearts='';
-    for(let i=0;i<q.maxHp;i++)hearts+=i<q.hp?'\u2665':'\u2661';
-    hearts+=`  Lv${this.level}  \ud83d\udc1d${this.drones.filter(d=>d.alive).length}`;
-    hearts+=`  \ud83c\udf6f${this.honey|0}`;
-    if(this.royalJelly>0)hearts+=`  \ud83d\udc8e${this.royalJelly}`;
-    document.getElementById('healthDisplay').textContent=hearts;
+    for(let i=0;i<q.maxHp;i++)hearts+=i<q.hp?'♥':'♡';
+    hearts+=`  Lv${this.level}  🐝${aliveDrones}`;
+    hearts+=`  🍯${this.honey|0}`;
+    if(this.royalJelly>0)hearts+=`  💎${this.royalJelly}`;
+    if(hearts!==H.lastHealth){ H.health.textContent=hearts; H.lastHealth=hearts; }
 
-    // Drone stats bar
-    const ds = DroneStats;
-    let statText = 'D:' + Math.round(ds.droneAtk*100) + '/' + Math.round(ds.droneDef*100) + '% Q:' + Math.round(ds.queenAtk*100) + '/' + Math.round(ds.queenDef*100) + '% \u2726' + Math.round(ds.count*100) + '%';
-    document.getElementById('waveBar').style.display='block';
-
-    // Enemy count bar
-    const aliveEn = Game.enemies.filter(e=>e.alive).length;
-    let waveText = aliveEn > 0 ? aliveEn + ' INVADERS REMAIN' : 'ROOM CLEAR';
+    const ds=DroneStats;
+    const statText='D:'+Math.round(ds.droneAtk*100)+'/'+Math.round(ds.droneDef*100)+'% Q:'+Math.round(ds.queenAtk*100)+'/'+Math.round(ds.queenDef*100)+'% ✦'+Math.round(ds.count*100)+'%';
+    let aliveEn=0; for(const e of Game.enemies) if(e.alive) aliveEn++;
+    const waveText=aliveEn>0?aliveEn+' INVADERS REMAIN':'ROOM CLEAR';
     let selBit='';
     if(this.swarmSel){
       if(this.swarmSel.caste)selBit+=' · '+({soldier:'SOLDIERS',nurse:'NURSES',forager:'FORAGERS',guard:'GUARDS',worker:'WORKERS'})[this.swarmSel.caste];
       if(this.swarmSel.div>1)selBit+=(this.swarmSel.caste?' ':' · ')+'1/'+this.swarmSel.div;
     }
-    const nCommitted=this.drones.filter(d=>d.alive&&d.committed).length;
-    const stLabel=(STANCES[this.stance]||STANCES.defend).label
-      +selBit
-      +(this.swarm&&!this.swarm.attached?' · RALLY':'')
-      +(nCommitted?' · ⚑'+nCommitted:'');
-    document.getElementById('waveBar').textContent='['+stLabel+']  '+(statText?'DRONES: '+statText+'  ':'') + waveText;
+    const stLabel=(STANCES[this.stance]||STANCES.defend).label+selBit+(this.swarm&&!this.swarm.attached?' · RALLY':'')+(committed?' · ⚑'+committed:'');
+    const waveStr='['+stLabel+']  DRONES: '+statText+'  '+waveText;
+    if(H.wave.style.display!=='block')H.wave.style.display='block';
+    if(waveStr!==H.lastWave){ H.wave.textContent=waveStr; H.lastWave=waveStr; }
 
     // Popup
     if(this.popupTimer>0){
-      const el=document.getElementById('lootPopup');
-      el.style.display='block';el.textContent=this.popupText;
-      el.style.opacity=this.popupTimer>15?'1':(this.popupTimer/15);
-    } else document.getElementById('lootPopup').style.display='none';
+      if(H.popup.style.display!=='block')H.popup.style.display='block';
+      if(this.popupText!==H.lastPopup){ H.popup.textContent=this.popupText; H.lastPopup=this.popupText; }
+      H.popup.style.opacity=this.popupTimer>15?'1':(this.popupTimer/15);
+    } else if(H.popup.style.display!=='none') H.popup.style.display='none';
   },
 
   draw() {

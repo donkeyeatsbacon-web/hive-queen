@@ -829,7 +829,7 @@ Difficulty.load();
 // new-enemy cutaways.
 const Cinematic = {
   active:false, cards:[], idx:0, t:0, skipHold:0, onDone:null,
-  DUR:720, SKIP:54,   // ~12s per card auto-advance; ~0.9s hold to skip
+  DUR:1080, SKIP:54,   // ~18s per card auto-advance; ~0.9s hold to skip
   _mm(show){ const mm=document.getElementById('minimap'); if(mm)mm.style.display=show?'':'none'; },
   play(cards, onDone){
     if(!cards||!cards.length){ if(onDone)onDone(false); return; }
@@ -1072,9 +1072,9 @@ const Tutorial = {
   CASTE_CARDS:[
     {caste:'worker',  name:'WORKER',  role:'the backbone of the hive', lines:[
       'Fights alongside the swarm.',
-      'The ONLY caste you can SPEND on',
-      'upgrades — or eat to heal.',
-      'Breed these in bulk.']},
+      'The ONLY caste you can SPEND on upgrades.',
+      'Breed them in bulk — cheap and plentiful.',
+      '(Any caste but soldiers can be eaten to heal.)']},
     {caste:'soldier', name:'SOLDIER', role:'shock trooper', lines:[
       '2x attack damage, +1 HP.',
       'Charges in ahead of the swarm.',

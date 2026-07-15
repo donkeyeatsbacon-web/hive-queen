@@ -69,7 +69,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
     <div style="color:#998844"><span style="color:#ddaa00">QUEEN</span> &nbsp; WASD &nbsp;&nbsp; <span style="color:#ddaa00">SWARM</span> &nbsp; Arrows &nbsp;&nbsp; <span style="color:#ddaa00">SPLIT</span> &nbsp; 1-5 &nbsp;&nbsp; <span style="color:#ddaa00">CASTE</span> &nbsp; 6-0 &nbsp;&nbsp; <span style="color:#ddaa00">STING / INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">CONSUME</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
     <div style="margin-top:8px;color:#887744">&#x25BC; <span style="color:#cc9922">KILL INTRUDERS</span> — your drones auto-attack nearby threats</div>
-    <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — press Space on honeycomb or royal jelly to collect before enemies raid them</div>
+    <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — FORAGER drones (and the HARVEST stance) gather honeycomb and royal jelly near the queen; the queen herself can't collect</div>
     <div>&#x25BC; <span style="color:#cc9922">SEED CORPSES</span> — press Space on a dead enemy to open the breed menu</div>
     <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest WORKERS to upgrade a stat (+1% each) or regenerate new drones; specialist castes can never be spent</div>
     <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
@@ -1065,7 +1065,7 @@ const Tutorial = {
   STEPS:[
     'MOVE YOUR QUEEN WITH W A S D',
     'PRESS SPACE TO STING',
-    'STAND ON A GLOWING COMB · PRESS SPACE TO HARVEST',
+    'FLY TO A GLOWING COMB — YOUR FORAGERS GATHER IT',
     'YOUR DRONES FIGHT FOR YOU — SLAY THE INTRUDER',
     'PRESS SPACE ON A CORPSE — SPEND WORKERS TO UPGRADE',
     'ONLY WORKERS CAN BE SPENT — GUARD YOUR SPECIALISTS',
@@ -1164,7 +1164,7 @@ const Bestiary = {
     beetle:     {name:'SMALL HIVE BEETLE', desc:'Armoured scavenger. Slow, stubborn, and it will strip your stores tile by tile.'},
     zombiefly:  {name:'ZOMBIE FLY',        desc:'It ignores the living and seeds the dead. Breed from an infected corpse before the timer runs out — or meet what rises.'},
     zombie:     {name:'ZOMBIFIED DRONE',   desc:'A stolen child of the hive. It knows only one path: toward its queen. End its misery.'},
-    mite:       {name:'VARROA MITE',       desc:'A bloated parasite after your royal jelly. Tough as old wax — commit real force.'},
+    mite:       {name:'VARROA MITE',       desc:'A bloated parasite that hunts your soft drones — it devours foragers and nurses. Tough as old wax; shield your support castes and kill it fast.'},
     hornet:     {name:'GIANT HORNET',      desc:'The raider that empties hives. Hits twice as hard as anything you have met. Respect it.'},
     bird:       {name:'BEE-EATER',         desc:'Death from above. Watch the shadow: it tracks, then locks. Move the moment it locks.'},
     hornetQueen:{name:'THE HORNET QUEEN',  desc:'The rival monarch. Her brood answers her call and her charge shatters wax. Slay her, and the hive is safe.'}
@@ -1825,6 +1825,7 @@ class Enemy {
     this.xpValue=stats.xp||10;
     this.loot=stats.loot||['honey'];
     this.targetRes=stats.targetRes||false;
+    this.huntsSupport=stats.huntsSupport||false;   // mite: hunts forager/nurse drones
     this.aggro=false;
   }
   update() {
@@ -1848,14 +1849,26 @@ class Enemy {
         if(t===4||t===9){const rd=Math.hypot(rx*C.TILE+8-this.x-8,ry*C.TILE+8-this.y-8);if(rd<resDist){resDist=rd;resTx=rx;resTy=ry}}
       }}
     }
+    // Support-eater (mite): lock onto the nearest forager/nurse drone
+    let preyDrone=null;
+    if(this.huntsSupport){
+      let best=1e9;
+      for(const d of Game.drones){
+        if(!d.alive||(d.caste!=='forager'&&d.caste!=='nurse'))continue;
+        const pd=Math.hypot(d.x-(this.x+8),d.y-(this.y+8));
+        if(pd<best){best=pd;preyDrone=d}
+      }
+    }
     // Targeting: wasps always target queen; others target resources first, queen if aggro'd
     const isWasp = this.type === 'wasp';
     const wantsQueen = isWasp || this.aggro;
     const chasingQueen = wantsQueen && dist < detectRange;
     const chasingRes = !chasingQueen && resTx >= 0 && resDist < 250;
     let tx=0,ty=0,chasing=false;
-    if(chasingQueen){tx=dx;ty=dy;chasing=true;spd*=(1+aggroChance*0.7)}
+    if(this.huntsSupport&&preyDrone){tx=preyDrone.x-(this.x+8);ty=preyDrone.y-(this.y+8);chasing=true;spd*=2.2}
+    else if(chasingQueen){tx=dx;ty=dy;chasing=true;spd*=(1+aggroChance*0.7)}
     else if(chasingRes){tx=resTx*C.TILE+8-this.x-8;ty=resTy*C.TILE+8-this.y-8;chasing=true;spd*=1.1}
+    else if(this.huntsSupport&&dist<detectRange*1.6){tx=dx;ty=dy;chasing=true;spd*=1.2}  // no soft prey — creep at the queen
     // 2D top-down movement
     if(chasing){
       const cd=Math.hypot(tx,ty);
@@ -1890,6 +1903,17 @@ class Enemy {
         }
       }
     }
+    // Support-eater devours a forager/nurse on contact
+    if(this.huntsSupport){
+      const i=Game.drones.findIndex(d=>d.alive&&(d.caste==='forager'||d.caste==='nurse')&&Math.hypot(d.x-(this.x+8),d.y-(this.y+8))<10);
+      if(i>=0){
+        const d=Game.drones[i]; d.alive=false; Game.drones.splice(i,1);
+        Game.particles.emit(d.x,d.y,8,'#aa3344',{speed:2,up:1,life:16,sz:2});
+        Game.particles.emit(this.x+8,this.y+8,5,'#663344',{speed:1.5,up:1,life:12,sz:2});
+        Game.showPopup('A MITE DEVOURED YOUR '+d.caste.toUpperCase()+'!');
+        Sfx.play('consume');Game.screenShake=3;Bridge.vibrate(20);
+      }
+    }
   }
   draw(c) {
     if(!this.alive)return;
@@ -1916,7 +1940,7 @@ class Enemy {
 Enemy.TYPES = {
   hornet: {hp:5, speed:0.9, damage:2, flying:true,  xp:20, loot:['honey','royal_jelly'], targetRes:true},
   wasp:   {hp:2, speed:1.4, damage:1, flying:true,  xp:10, loot:['honey'], targetRes:true},
-  mite:   {hp:6, speed:0.3, damage:1, flying:false, xp:18, loot:['royal_jelly'], targetRes:true},
+  mite:   {hp:6, speed:0.5, damage:1, flying:false, xp:18, loot:['royal_jelly'], targetRes:false, huntsSupport:true},
   moth:   {hp:1, speed:0.9, damage:1, flying:true,  xp:8,  loot:['honey'], targetRes:true},
   beetle: {hp:3, speed:0.5, damage:1, flying:false, xp:12, loot:['honey','honey'], targetRes:true},
   robber: {hp:2, speed:1.5, damage:1, flying:true,  xp:15, loot:[], targetRes:false},
@@ -3584,34 +3608,12 @@ const Game = {
       }
     }
 
-    // Resource cells: harvest only (press Space to collect)
+    // Resources are gathered by FORAGER drones (and the HARVEST stance) — the
+    // Queen herself can't collect. Nudge the player if they try.
     const qtx=((q.x+q.w/2)/C.TILE)|0, qty=((q.y+q.h/2)/C.TILE)|0;
     const qTile=Phys.getTile(qtx,qty);
-    // Harvest resources: press Space on a resource tile to collect it
     if(Input.attack() && !nearCorpse && (qTile===4||qTile===9)) {
-      const room=this.world.rooms[this.world.curKey];
-      if(room) {
-        room.tiles[qty][qtx]=0;
-        const px=qtx*C.TILE+8,py=qty*C.TILE+8;
-        if(qTile===4) {
-          this.honey=Math.min(this.honey+15,this.maxHoney);
-          if(q.hp<q.maxHp){q.hp++;q.hp=Math.min(q.hp,q.maxHp);this.addFloat(q.x+7,q.y-4,'+1','#4f8')}
-          this.particles.emit(px,py,12,C.COLORS.honey,{speed:3,up:2,life:20,sz:2});
-          this.showPopup('HARVESTED HONEYCOMB +15');
-          Sfx.play('harvest');
-          if(this.stats)this.stats.honey+=15;
-          this._playOnce('hive_queen_honey_seen', (c,t)=>Cinematic.drawHoneyCard(c,t));
-        } else {
-          this.royalJelly+=3;
-          this.particles.emit(px,py,12,'#bb66ff',{speed:3,up:2,life:25,sz:2});
-          this.particles.emit(px,py,6,'#dd99ff',{speed:2,up:1,life:15,sz:1});
-          this.showPopup('HARVESTED ROYAL JELLY +3');
-          Sfx.play('jelly');
-          if(this.stats)this.stats.jelly+=3;
-          this._playOnce('hive_queen_jelly_seen', (c,t)=>Cinematic.drawJellyCard(c,t));
-        }
-        Bridge.vibrate(15);
-      }
+      this.showPopup('FORAGERS GATHER THIS — NOT THE QUEEN');
     }
 
     // Hazards

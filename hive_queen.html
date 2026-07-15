@@ -25,8 +25,8 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
 #titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
 #titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
-#escMenu,#gameOver,#victory,#lineage,#bestiary,#howto{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
-#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible,#bestiary.visible,#howto.visible{display:flex}
+#escMenu,#gameOver,#victory,#lineage,#bestiary,#howto,#stats{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible,#bestiary.visible,#howto.visible,#stats.visible{display:flex}
 #escMenu .menu-title,#gameOver .menu-title,#victory .menu-title,#lineage .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
 #escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
 #escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
@@ -44,19 +44,19 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .diff-btn.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage .menu-item{font-size:9px;padding:6px 24px}
 #lineage .menu-item .lgdesc{display:block;font-size:8px;color:#665544;margin-top:2px}
-#howto{background:#0c0803;z-index:320;justify-content:flex-start;padding:24px 0;overflow-y:auto}
-#howto .menu-title{font-size:20px;margin-bottom:4px;color:#cc9944}
-#howto .ht-body{width:92vw;max-width:540px;padding:0 14px}
-#howto .ht-section{color:#cc9922;font-size:11px;letter-spacing:3px;text-align:center;margin:18px 0 10px;border-bottom:1px solid rgba(180,140,20,0.2);padding-bottom:5px}
-#howto .ht-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}
-#howto .ht-row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dotted rgba(120,90,30,0.2);padding:3px 0;font-size:9px;color:#998855;gap:8px}
-#howto .ht-row .k{color:#ddaa00;font-weight:bold;white-space:nowrap}
-#howto .ht-note{font-size:8px;color:#776644;line-height:1.6;margin-top:10px;text-align:center}
-#howto .ht-flow{display:flex;flex-direction:column;align-items:center}
-#howto .ht-box{background:rgba(120,90,10,0.12);border:1px solid rgba(180,140,20,0.35);color:#bfa066;font-size:9px;padding:6px 12px;max-width:460px;text-align:center;line-height:1.55}
-#howto .ht-box b{color:#ddaa00}
-#howto .ht-arrow{color:#886622;font-size:12px;line-height:1.5}
-#howto .ht-back{color:#556;font-size:9px;letter-spacing:2px;margin:18px 0 4px}
+#howto,#stats{background:#0c0803;z-index:320;justify-content:flex-start;padding:24px 0;overflow-y:auto}
+#howto .menu-title,#stats .menu-title{font-size:20px;margin-bottom:4px;color:#cc9944}
+.ht-body{width:92vw;max-width:540px;padding:0 14px}
+.ht-section{color:#cc9922;font-size:11px;letter-spacing:3px;text-align:center;margin:18px 0 10px;border-bottom:1px solid rgba(180,140,20,0.2);padding-bottom:5px}
+.ht-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}
+.ht-row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dotted rgba(120,90,30,0.2);padding:3px 0;font-size:9px;color:#998855;gap:8px}
+.ht-row .k{color:#ddaa00;font-weight:bold;white-space:nowrap}
+.ht-note{font-size:8px;color:#776644;line-height:1.6;margin-top:10px;text-align:center}
+.ht-flow{display:flex;flex-direction:column;align-items:center}
+.ht-box{background:rgba(120,90,10,0.12);border:1px solid rgba(180,140,20,0.35);color:#bfa066;font-size:9px;padding:6px 12px;max-width:460px;text-align:center;line-height:1.55}
+.ht-box b{color:#ddaa00}
+.ht-arrow{color:#886622;font-size:12px;line-height:1.5}
+.ht-back{color:#556;font-size:9px;letter-spacing:2px;margin:18px 0 4px}
 #gameOver{background:rgba(10,3,2,0.93);z-index:310}
 #victory{background:rgba(8,6,1,0.93);z-index:310}
 #deathCause{color:#cc4433;font-size:10px;letter-spacing:2px;margin-bottom:18px}
@@ -168,6 +168,12 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
       <div class="ht-box">Confirm — drones incubate <b>~4s</b>, then hatch from the corpse. Out of workers? Sacrifice HP to emergency-inject.</div>
     </div>
   </div>
+  <div class="ht-back">ESC / SPACE — BACK</div>
+</div>
+
+<div id="stats">
+  <div class="menu-title" style="color:#cc9944">COLONY STATUS</div>
+  <div class="ht-body" id="statsBody"></div>
   <div class="ht-back">ESC / SPACE — BACK</div>
 </div>
 
@@ -4076,6 +4082,33 @@ const Game = {
       'TIME SURVIVED &mdash; '+mins+':'+String(secs).padStart(2,'0');
   },
 
+  // Live stat screen (roadmap 4.3) — current multipliers, swarm, stores, run totals
+  _statsHTML() {
+    const ds=DroneStats, pct=v=>Math.round(v*100)+'%';
+    const row=(a,b)=>'<div class="ht-row"><span>'+a+'</span><span class="k">'+b+'</span></div>';
+    const alive=this.drones.filter(d=>d.alive);
+    const by={worker:0,soldier:0,nurse:0,forager:0,guard:0};
+    alive.forEach(d=>{ if(by[d.caste]!==undefined) by[d.caste]++; });
+    const s=this.stats||{kills:0,bred:0,honey:0,jelly:0,frames:0};
+    const mins=(s.frames/3600)|0, secs=((s.frames/60)|0)%60;
+    return '<div class="ht-section">STAT MULTIPLIERS</div><div class="ht-grid">'+
+      row('Drone HP',pct(ds.droneHp))+row('Queen ATK',pct(ds.queenAtk))+
+      row('Drone ATK',pct(ds.droneAtk))+row('Queen DEF',pct(ds.queenDef))+
+      row('Drone DEF',pct(ds.droneDef))+row('Yield',pct(ds.count))+
+      row('Drone SPD',pct(ds.droneSpd))+row('Level',this.level)+
+      '</div><div class="ht-section">SWARM &amp; STORES</div><div class="ht-grid">'+
+      row('Drones',alive.length+' / '+C.DRONE_CAP)+row('Honey',this.honey|0)+
+      row('Workers',by.worker)+row('Royal jelly',this.royalJelly)+
+      row('Soldiers',by.soldier)+row('Nurses',by.nurse)+
+      row('Foragers',by.forager)+row('Guards',by.guard)+
+      '</div><div class="ht-section">THIS RUN</div><div class="ht-grid">'+
+      row('Invaders slain',s.kills)+row('Drones bred',s.bred)+
+      row('Honey gathered',s.honey)+row('Jelly gathered',s.jelly)+
+      row('Rooms explored',this.queen.visited?this.queen.visited.size:1)+
+      row('Time survived',mins+':'+String(secs).padStart(2,'0'))+
+      '</div>';
+  },
+
   _gameOver() {
     this.running=false;
     Music.stop();
@@ -4442,6 +4475,7 @@ const ESC_ITEMS=[
   {label:'RESTART ROOM',fn(){closeEsc();const q=Game.queen;q.hp=q.maxHp;q.vx=0;q.vy=0;q.attacking=false;Game.world.loadRoom(Game.world.curKey)}},
   {label:'BESTIARY',fn(){openBest()}},
   {label:'HOW TO PLAY',fn(){openHowto('esc')}},
+  {label:'STATS',fn(){openStats()}},
   {label(){return 'SOUND: '+(Sfx.muted?'OFF':'ON')},fn(){Sfx.setMuted(!Sfx.muted);renderEsc();if(!Sfx.muted)Sfx.play('menuSel')}},
   {label:'RETURN TO TITLE',fn(){closeEsc();Game._saveGame();Game.running=false;Music.stop();document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex';refreshContinueBtn()}}
 ];
@@ -4526,6 +4560,22 @@ window.addEventListener('keydown',e=>{
 document.getElementById('howto').addEventListener('click',closeHowto);
 { const hb=document.getElementById('howtoBtn'); if(hb) hb.onclick=e=>{e.stopPropagation();openHowto('title')}; }
 
+// --- Stat screen (from the pause menu) ---
+let statsOpen=false;
+function openStats(){
+  statsOpen=true; escOpen=false; document.getElementById('escMenu').classList.remove('visible');
+  document.getElementById('statsBody').innerHTML=Game._statsHTML();
+  document.getElementById('stats').classList.add('visible'); Sfx.play('menuOpen');
+}
+function closeStats(){
+  statsOpen=false; document.getElementById('stats').classList.remove('visible'); openEsc();
+}
+window.addEventListener('keydown',e=>{
+  if(!statsOpen)return;
+  if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();closeStats()}
+},true);
+document.getElementById('stats').addEventListener('click',closeStats);
+
 function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc();Sfx.play('menuOpen')}
 function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible');Sfx.play('menuClose')}
 function renderEsc(){
@@ -4536,7 +4586,7 @@ function renderEsc(){
 }
 function hlEsc(){ESC_ITEMS.forEach((_,i)=>{const el=document.getElementById('mi'+i);if(el){el.className='menu-item'+(i===escIdx?' sel':'')}})}
 window.addEventListener('keydown',e=>{
-  if(e.code==='Escape'){e.preventDefault();if(bestOpen||howtoOpen)return;if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
+  if(e.code==='Escape'){e.preventDefault();if(bestOpen||howtoOpen||statsOpen)return;if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
   if(escOpen){e.preventDefault();e.stopPropagation();
     if(e.code==='ArrowUp'||e.code==='KeyW'){escIdx=(escIdx-1+ESC_ITEMS.length)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}
     if(e.code==='ArrowDown'||e.code==='KeyS'){escIdx=(escIdx+1)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}

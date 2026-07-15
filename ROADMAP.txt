@@ -188,15 +188,26 @@ PHASE 4 — UX & ACCESSIBILITY
          advancing on the real action, progress dots, one-time via
          localStorage flag, fresh runs only. Caste line added to the
          title help wall (which stays as reference).
-[ ] 4.2  Minimap improvements: show resource tiles and enemy blips in
+[x] 4.2  Minimap improvements: show resource tiles and enemy blips in
          current room, mark visited/unvisited rooms.
-[ ] 4.3  Stat screen: a tab in the ESC menu showing all current multipliers,
+         DONE 2026-07-14: current-room cell shows amber honeycomb / violet
+         jelly resource blips + red enemy blips + queen dot; resources
+         scanned on a throttle (room change + every 20 frames) and cached;
+         unexplored rooms get a faint outline so the map shape reads.
+[x] 4.3  Stat screen: a tab in the ESC menu showing all current multipliers,
          drones bred, kills, time played.
+         DONE 2026-07-14: STATS item in the pause menu opens a COLONY
+         STATUS panel — stat multipliers, live swarm-by-caste + stores,
+         and this-run totals (kills/bred/gathered/rooms/time).
 [ ] 4.4  Gamepad support (Gamepad API) — the game is a natural fit.
 [ ] 4.5  Touch control polish: larger hit areas, drag-anywhere virtual
          joystick option instead of fixed D-pad.
-[ ] 4.6  Colorblind-safe palette check for resource tiles (amber vs purple
+[x] 4.6  Colorblind-safe palette check for resource tiles (amber vs purple
          hexagons) and enemy types; add shape/pattern differentiation.
+         DONE 2026-07-14: honeycomb keeps its hexagon + crisp angular
+         outline; royal jelly is now a round cell with a teardrop droplet
+         — distinct silhouettes in grayscale, not colour-only. Enemies
+         already differ by sprite silhouette.
 [x] 4.7  Pause on window blur (currently the game likely runs unfocused).
          DONE 2026-07-06: blur opens the pause menu mid-run; no effect at
          title or in other overlays.
@@ -220,8 +231,15 @@ PHASE 5 — TECHNICAL HEALTH
          the single-file HTML for release (keep the no-dependency ship
          artifact, gain maintainability). Optional — only if the file
          grows past ~5k lines.
-[ ] 5.5  Performance audit: particle counts and per-frame allocations
+[x] 5.5  Performance audit: particle counts and per-frame allocations
          during large waves (target: steady 60fps with 30+ entities).
+         DONE 2026-07-14: audited update/draw hot paths and applied
+         behavior-preserving fixes — hoisted enemy getBounds() out of the
+         drone×enemy loop (was ~6k throwaway objects/frame at the 100-drone
+         cap), squared-distance drone target scan (no sqrt), cached each
+         room's static honeycomb background to a 2x offscreen canvas
+         (was ~300 hex path+stroke ops/frame), and HUD ref-caching +
+         single-pass drone counts + dirty-checked DOM writes.
 [ ] 5.6  Sync the C++/Android port mentioned in README (cpp/ and android/
          directories don't exist in this folder — either restore them or
          update the README to match reality).
@@ -469,5 +487,23 @@ PROGRESS LOG
             8 (committed 16); soldiers sense threats at 115px vs 65
             and rush attacks at 1.35x (verified 43px vs 60px closing
             race over 20 frames).
+2026-07-14  (Between 07-08 and now, many player-driven reworks shipped
+            that aren't itemized here: caste-showcase + first-encounter
+            cinematics for castes/resources/consume/breed-options/cap,
+            skippable tutorial (hold X disables tutorials + cutaways),
+            drone cap 100 with overflow-empowerment, Varroa Mite reworked
+            to devour forager/nurse drones, foragers-only harvesting,
+            How-to-Play panel, dev room-reachability assert, and assorted
+            fixes.)
+2026-07-14  Done: 5.5 perf audit, 4.3 stat screen, 4.2 minimap blips,
+            4.6 colorblind resource shapes (see item notes above). Full
+            headless playthrough first confirmed no errors/glitches across
+            all 18 rooms + all mechanics + game-over/victory/transitions,
+            and a leak audit came back clean (all arrays bounded, audio
+            self-cleans, single rAF, one-time listeners). Verified each
+            new item in-browser; room-sanity assert still green.
+            Remaining: 3.2 hive construction, 3.6 human playtest, 4.4
+            gamepad, 4.5 touch polish, 5.4 modularize (~5k-line trigger),
+            5.6 C++/Android port (README already marks it planned).
 
 ================================================================================

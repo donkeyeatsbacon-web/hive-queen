@@ -25,8 +25,8 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 #titleScreen .start-btn{padding:12px 40px;font-size:14px;font-weight:bold;color:#ddaa00;background:rgba(120,90,10,0.2);border:1px solid rgba(180,140,20,0.4);cursor:pointer;letter-spacing:3px;transition:all 0.2s}
 #titleScreen .start-btn:hover{background:rgba(180,140,20,0.3);border-color:rgba(220,180,40,0.6);text-shadow:0 0 10px rgba(220,170,0,0.5)}
 #titleScreen .hint{font-size:8px;color:#554422;margin-top:20px;letter-spacing:2px}
-#escMenu,#gameOver,#victory,#lineage,#bestiary{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
-#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible,#bestiary.visible{display:flex}
+#escMenu,#gameOver,#victory,#lineage,#bestiary,#howto{display:none;position:fixed;inset:0;background:rgba(5,4,2,0.9);z-index:300;flex-direction:column;align-items:center;justify-content:center}
+#escMenu.visible,#gameOver.visible,#victory.visible,#lineage.visible,#bestiary.visible,#howto.visible{display:flex}
 #escMenu .menu-title,#gameOver .menu-title,#victory .menu-title,#lineage .menu-title{color:#ddaa00;font-size:16px;font-weight:bold;letter-spacing:4px;margin-bottom:24px}
 #escMenu .menu-item,#gameOver .menu-item,#victory .menu-item,#lineage .menu-item{padding:8px 32px;margin:3px;font-size:11px;cursor:pointer;text-align:center;border:1px solid transparent;color:#776633;letter-spacing:2px;transition:all 0.15s}
 #escMenu .menu-item.sel,#gameOver .menu-item.sel,#victory .menu-item.sel,#lineage .menu-item.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
@@ -44,6 +44,19 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
 .diff-btn.sel{color:#ddaa00;border-color:#886622;background:rgba(120,90,10,0.15)}
 #lineage .menu-item{font-size:9px;padding:6px 24px}
 #lineage .menu-item .lgdesc{display:block;font-size:8px;color:#665544;margin-top:2px}
+#howto{background:#0c0803;z-index:320;justify-content:flex-start;padding:24px 0;overflow-y:auto}
+#howto .menu-title{font-size:20px;margin-bottom:4px;color:#cc9944}
+#howto .ht-body{width:92vw;max-width:540px;padding:0 14px}
+#howto .ht-section{color:#cc9922;font-size:11px;letter-spacing:3px;text-align:center;margin:18px 0 10px;border-bottom:1px solid rgba(180,140,20,0.2);padding-bottom:5px}
+#howto .ht-grid{display:grid;grid-template-columns:1fr 1fr;gap:2px 22px}
+#howto .ht-row{display:flex;justify-content:space-between;align-items:baseline;border-bottom:1px dotted rgba(120,90,30,0.2);padding:3px 0;font-size:9px;color:#998855;gap:8px}
+#howto .ht-row .k{color:#ddaa00;font-weight:bold;white-space:nowrap}
+#howto .ht-note{font-size:8px;color:#776644;line-height:1.6;margin-top:10px;text-align:center}
+#howto .ht-flow{display:flex;flex-direction:column;align-items:center}
+#howto .ht-box{background:rgba(120,90,10,0.12);border:1px solid rgba(180,140,20,0.35);color:#bfa066;font-size:9px;padding:6px 12px;max-width:460px;text-align:center;line-height:1.55}
+#howto .ht-box b{color:#ddaa00}
+#howto .ht-arrow{color:#886622;font-size:12px;line-height:1.5}
+#howto .ht-back{color:#556;font-size:9px;letter-spacing:2px;margin:18px 0 4px}
 #gameOver{background:rgba(10,3,2,0.93);z-index:310}
 #victory{background:rgba(8,6,1,0.93);z-index:310}
 #deathCause{color:#cc4433;font-size:10px;letter-spacing:2px;margin-bottom:18px}
@@ -65,23 +78,7 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
     <div class="diff-btn" id="diff-empress">EMPRESS</div>
   </div>
   <div id="diffDesc" style="font-size:8px;color:#665533;margin-top:6px;letter-spacing:1px"></div>
-  <div style="margin-top:30px;max-width:340px;text-align:left;font-size:8px;color:#665530;letter-spacing:1px;line-height:1.8">
-    <div style="color:#886622;font-size:9px;text-align:center;margin-bottom:8px;letter-spacing:3px">— HOW TO SURVIVE —</div>
-    <div style="color:#998844"><span style="color:#ddaa00">QUEEN</span> &nbsp; WASD &nbsp;&nbsp; <span style="color:#ddaa00">SWARM</span> &nbsp; Arrows &nbsp;&nbsp; <span style="color:#ddaa00">SPLIT</span> &nbsp; 1-5 &nbsp;&nbsp; <span style="color:#ddaa00">CASTE</span> &nbsp; 6-0 &nbsp;&nbsp; <span style="color:#ddaa00">STING / INJECT</span> &nbsp; Space &nbsp;&nbsp; <span style="color:#ddaa00">CONSUME</span> &nbsp; X / Z &nbsp;&nbsp; <span style="color:#ddaa00">REGEN</span> &nbsp; V &nbsp;&nbsp; <span style="color:#ddaa00">SHIELD</span> &nbsp; C &nbsp;&nbsp; <span style="color:#ddaa00">PAUSE</span> &nbsp; Esc</div>
-    <div style="margin-top:8px;color:#887744">&#x25BC; <span style="color:#cc9922">KILL INTRUDERS</span> — your drones auto-attack nearby threats</div>
-    <div>&#x25BC; <span style="color:#cc9922">HARVEST RESOURCES</span> — FORAGER drones (and the HARVEST stance) gather honeycomb and royal jelly near the queen; the queen herself can't collect</div>
-    <div>&#x25BC; <span style="color:#cc9922">SEED CORPSES</span> — press Space on a dead enemy to open the breed menu</div>
-    <div>&#x25BC; <span style="color:#cc9922">CHOOSE WISELY</span> — invest WORKERS to upgrade a stat (+1% each) or regenerate new drones; specialist castes can never be spent</div>
-    <div>&#x25BC; <span style="color:#cc9922">ROYAL JELLY REGEN</span> — press V to spend 1 drop of royal jelly and breed 1 fresh drone instantly</div>
-    <div>&#x25BC; <span style="color:#cc9922">JELLY SHELL</span> — press C to spend 3 royal jelly on a shell that absorbs the next 2 hits</div>
-    <div>&#x25BC; <span style="color:#cc9922">CASTES</span> — regenerated drones can hatch as soldiers, nurses, foragers or guards</div>
-    <div>&#x25BC; <span style="color:#cc9922">PHEROMONES</span> — press Tab to switch swarm stance: DEFEND / HUNT / HARVEST</div>
-    <div>&#x25BC; <span style="color:#cc9922">SWARM COMMAND</span> — arrows steer the swarm; 6-0 select a caste (6 soldiers, 7 foragers, 8 guards, 9 nurses, 0 workers), 1-5 take a fraction of it — 6 then 2 sends half the soldiers. Press + to commit the group to act on its own (hunt or harvest room-wide); − recalls all squads</div>
-    <div>&#x25BC; <span style="color:#cc9922">STAY PROTECTED</span> — hornets, wasps, mites and beetles raid your honeycomb and royal jelly! They get aggressive when your swarm is low — don't leave yourself defenseless</div>
-    <div>&#x25BC; <span style="color:#cc9922">DESPERATE STING</span> — with no drones and no corpses, your stinger powers up (4 dmg, faster, wider)</div>
-    <div>&#x25BC; <span style="color:#cc9922">EAT DRONE</span> — press X to consume a drone and heal (or gain +1 max HP if full)</div>
-    <div>&#x25BC; <span style="color:#cc9922">EMERGENCY</span> — with no drones, sacrifice HP on a corpse to restart your swarm</div>
-  </div>
+  <div class="start-btn" id="howtoBtn" style="margin-top:22px;font-size:11px;padding:8px 30px">HOW TO PLAY</div>
 </div>
 
 <div id="gameContainer">
@@ -134,6 +131,44 @@ canvas#game{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
   <div id="bestCount" style="color:#887744;font-size:9px;letter-spacing:2px;margin-bottom:12px"></div>
   <div id="bestList"></div>
   <div style="color:#556;font-size:8px;letter-spacing:2px;margin-top:12px">ESC — BACK</div>
+</div>
+
+<div id="howto">
+  <div class="menu-title">HOW TO PLAY</div>
+  <div class="ht-body">
+    <div class="ht-section">CONTROLS</div>
+    <div class="ht-grid">
+      <div class="ht-row"><span>Move the Queen</span><span class="k">WASD</span></div>
+      <div class="ht-row"><span>Steer the swarm</span><span class="k">Arrows</span></div>
+      <div class="ht-row"><span>Split — fraction of swarm</span><span class="k">1–5</span></div>
+      <div class="ht-row"><span>Select a caste</span><span class="k">6–0</span></div>
+      <div class="ht-row"><span>Commit / recall squad</span><span class="k">+ / −</span></div>
+      <div class="ht-row"><span>Pheromone stance</span><span class="k">Tab</span></div>
+      <div class="ht-row"><span>Sting / Inject on corpse</span><span class="k">Space</span></div>
+      <div class="ht-row"><span>Consume a drone (heal)</span><span class="k">X / Z</span></div>
+      <div class="ht-row"><span>Royal Jelly regen</span><span class="k">V</span></div>
+      <div class="ht-row"><span>Jelly Shell (block 2 hits)</span><span class="k">C</span></div>
+      <div class="ht-row"><span>Skip a cinematic</span><span class="k">Hold X</span></div>
+      <div class="ht-row"><span>Pause</span><span class="k">Esc</span></div>
+    </div>
+    <div class="ht-note">Caste keys — 6 soldiers · 7 foragers · 8 guards · 9 nurses · 0 workers. The Queen can't harvest: FORAGER drones (and the HARVEST stance) gather resources. Any caste but soldiers can be eaten (X) to heal. With no drones and no corpses, your stinger enters a powered-up DESPERATE mode.</div>
+
+    <div class="ht-section">BREEDING FROM CORPSES</div>
+    <div class="ht-flow">
+      <div class="ht-box">Slay an enemy — it leaves a <b>CORPSE</b> (about 60s)</div>
+      <div class="ht-arrow">▼</div>
+      <div class="ht-box">Stand on the corpse and press <b>SPACE</b> — the <b>BREED MENU</b> opens</div>
+      <div class="ht-arrow">▼</div>
+      <div class="ht-box"><b>1 · CHOOSE UPGRADE</b> &nbsp;(↑↓)<br>REGENERATE new drones, or a stat +1% per worker</div>
+      <div class="ht-arrow">▼</div>
+      <div class="ht-box"><b>2 · CHOOSE AMOUNT</b> &nbsp;(←→)<br>how many <b>WORKERS</b> to invest — only workers can be spent</div>
+      <div class="ht-arrow">▼</div>
+      <div class="ht-box"><b>3 · CHOOSE CASTE</b> &nbsp;(REGENERATE only)<br>worker / soldier / nurse / forager / guard</div>
+      <div class="ht-arrow">▼</div>
+      <div class="ht-box">Confirm — drones incubate <b>~4s</b>, then hatch from the corpse. Out of workers? Sacrifice HP to emergency-inject.</div>
+    </div>
+  </div>
+  <div class="ht-back">ESC / SPACE — BACK</div>
 </div>
 
 <script>
@@ -4398,6 +4433,7 @@ const ESC_ITEMS=[
   {label:'RESUME',fn(){closeEsc()}},
   {label:'RESTART ROOM',fn(){closeEsc();const q=Game.queen;q.hp=q.maxHp;q.vx=0;q.vy=0;q.attacking=false;Game.world.loadRoom(Game.world.curKey)}},
   {label:'BESTIARY',fn(){openBest()}},
+  {label:'HOW TO PLAY',fn(){openHowto('esc')}},
   {label(){return 'SOUND: '+(Sfx.muted?'OFF':'ON')},fn(){Sfx.setMuted(!Sfx.muted);renderEsc();if(!Sfx.muted)Sfx.play('menuSel')}},
   {label:'RETURN TO TITLE',fn(){closeEsc();Game._saveGame();Game.running=false;Music.stop();document.getElementById('hud').style.display='none';document.getElementById('waveBar').style.display='none';document.getElementById('minimap').style.display='none';document.getElementById('titleScreen').style.display='flex';refreshContinueBtn()}}
 ];
@@ -4462,6 +4498,26 @@ window.addEventListener('keydown',e=>{
   if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();closeBest()}
 },true);
 
+// --- How to Play panel (from the pause menu or the title screen) ---
+let howtoOpen=false, howtoFrom='title';
+function openHowto(from){
+  howtoOpen=true; howtoFrom=from||'title';
+  if(from==='esc'){ escOpen=false; document.getElementById('escMenu').classList.remove('visible'); }
+  document.getElementById('howto').classList.add('visible');
+  Sfx.play('menuOpen');
+}
+function closeHowto(){
+  howtoOpen=false;
+  document.getElementById('howto').classList.remove('visible');
+  if(howtoFrom==='esc') openEsc(); else Sfx.play('menuClose');
+}
+window.addEventListener('keydown',e=>{
+  if(!howtoOpen)return;
+  if(e.code==='Escape'||e.code==='Space'||e.code==='Enter'){e.preventDefault();e.stopImmediatePropagation();closeHowto()}
+},true);
+document.getElementById('howto').addEventListener('click',closeHowto);
+{ const hb=document.getElementById('howtoBtn'); if(hb) hb.onclick=e=>{e.stopPropagation();openHowto('title')}; }
+
 function openEsc(){escOpen=true;escIdx=0;Game.paused=true;document.getElementById('escMenu').classList.add('visible');renderEsc();Sfx.play('menuOpen')}
 function closeEsc(){escOpen=false;Game.paused=false;document.getElementById('escMenu').classList.remove('visible');Sfx.play('menuClose')}
 function renderEsc(){
@@ -4472,7 +4528,7 @@ function renderEsc(){
 }
 function hlEsc(){ESC_ITEMS.forEach((_,i)=>{const el=document.getElementById('mi'+i);if(el){el.className='menu-item'+(i===escIdx?' sel':'')}})}
 window.addEventListener('keydown',e=>{
-  if(e.code==='Escape'){e.preventDefault();if(bestOpen)return;if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
+  if(e.code==='Escape'){e.preventDefault();if(bestOpen||howtoOpen)return;if(!Game.running)return;if(escOpen)closeEsc();else openEsc();return}
   if(escOpen){e.preventDefault();e.stopPropagation();
     if(e.code==='ArrowUp'||e.code==='KeyW'){escIdx=(escIdx-1+ESC_ITEMS.length)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}
     if(e.code==='ArrowDown'||e.code==='KeyS'){escIdx=(escIdx+1)%ESC_ITEMS.length;hlEsc();Sfx.play('menuMove')}

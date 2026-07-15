@@ -586,6 +586,8 @@ const Spr = {
         c.fillStyle=`rgba(255,255,200,${Math.sin(Date.now()/200+x)*0.3})`;c.fillRect(tx+6,ty+4,2,2);
         const by=ty+3+Math.sin(Date.now()/600+x*2)*2;
         c.fillStyle=`rgba(255,240,180,${glow*0.4})`;c.beginPath();c.arc(tx+8,by,1.5,0,Math.PI*2);c.fill();
+        // colorblind cue: crisp hexagonal (angular) outline — distinct silhouette from the round jelly droplet
+        this._hex(c,tx+8,ty+8,5.5);c.strokeStyle=`rgba(255,235,150,${0.55+glow*0.35})`;c.lineWidth=1.5;c.stroke();
         break;
       }
       case 5: break;
@@ -620,13 +622,15 @@ const Spr = {
         c.fillStyle=`rgba(120,190,240,${0.15+wv})`;c.fillRect(tx+3+((x*7+y*13)%6),ty+9+Math.sin(Date.now()/350+y)*1.5,5,1);
         break;
       }
-      case 9: { // Royal cell
+      case 9: { // Royal jelly — a ROUND cell + droplet (colorblind-distinct from honeycomb's hexagon)
         const rg=Math.sin(Date.now()/200)*0.3+0.7;
-        this._hex(c,tx+8,ty+8,7);c.fillStyle=`rgba(180,120,255,${rg*0.5})`;c.fill();
-        c.strokeStyle=`rgba(200,150,255,${rg*0.3})`;c.lineWidth=1;c.stroke();
-        this._hex(c,tx+8,ty+8,3);c.fillStyle=`rgba(230,200,255,${rg*0.4})`;c.fill();
-        c.fillStyle=`rgba(255,255,255,${Math.sin(Date.now()/150+x*3)*0.3})`;
-        c.fillRect(tx+6,ty+5,1,1);c.fillRect(tx+10,ty+9,1,1);
+        c.beginPath();c.arc(tx+8,ty+8,7,0,Math.PI*2);c.fillStyle=`rgba(180,120,255,${rg*0.5})`;c.fill();
+        c.strokeStyle=`rgba(205,155,255,${0.45+rg*0.3})`;c.lineWidth=1.3;c.stroke();
+        // bright inner droplet (round body + teardrop point)
+        c.fillStyle=`rgba(238,214,255,${0.6+rg*0.35})`;
+        c.beginPath();c.arc(tx+8,ty+9,3,0,Math.PI*2);c.fill();
+        c.beginPath();c.moveTo(tx+8,ty+3.5);c.lineTo(tx+5.6,ty+8);c.lineTo(tx+10.4,ty+8);c.closePath();c.fill();
+        c.fillStyle=`rgba(255,255,255,${0.4+Math.sin(Date.now()/150+x*3)*0.25})`;c.fillRect(tx+7,ty+6,1,1);
         break;
       }
       case 10: { // Hex portal

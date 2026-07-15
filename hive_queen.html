@@ -910,6 +910,35 @@ const Cinematic = {
     let ly=148; for(const ln of card.lines){ c.fillText(ln, cx, ly); ly+=11; }
     c.restore();
   },
+  // Opening lore card: who the Queen is and why she breeds from corpses
+  drawIntroCard(c, t){
+    const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
+    const ease=Math.min(1,t/16);
+    c.save();
+    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#886622';
+    c.fillText('THE HIVE QUEEN', cx, 22);
+    // cybernetic gold halo + zoomed queen sprite
+    c.globalAlpha=0.16*ease; c.fillStyle='#ddaa00'; c.beginPath(); c.arc(cx,72,36,0,Math.PI*2); c.fill();
+    c.globalAlpha=0.45*ease; c.strokeStyle='#ffcc44'; c.lineWidth=1; c.beginPath(); c.arc(cx,72,32,0,Math.PI*2); c.stroke();
+    c.globalAlpha=1;
+    c.save(); c.imageSmoothingEnabled=false;
+    const sc=6*(0.5+0.5*ease);
+    c.translate(cx,72); c.scale(sc,sc); c.translate(-7,-7);
+    Spr.queen(c, {x:0,y:0,facing:1}, t);
+    c.restore();
+    c.fillStyle='#ddaa00'; c.font='bold 12px monospace'; c.fillText('A CYBERNETIC BROOD-MOTHER', cx, 118);
+    c.fillStyle='#ccb488'; c.font='7px monospace';
+    const lines=[
+      'You are a machine, not a mother —',
+      'you cannot breed on your own.',
+      'To grow the hive you SEED the CORPSES',
+      'of slain insects, hatching new drones',
+      'from the fallen. Death feeds the swarm.'
+    ];
+    let ly=134; for(const ln of lines){ c.fillText(ln, cx, ly); ly+=11; }
+    c.restore();
+  },
   drawCapCard(c, t){
     const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
     const ease=Math.min(1,t/16);
@@ -1087,7 +1116,8 @@ const Tutorial = {
     try { if(localStorage.getItem('hive_queen_tutorial_done')) return } catch(e) {}
     this.active=true; this.phase='intro';
     this.step=0; this.timer=0; this.moved=0; this.breedConfirmed=false; this.consumed=false; this.breedGuideShown=false; this._stance0=null;
-    const cards=this.CASTE_CARDS.map(cd=>({dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCasteCard(c,cd,t)}));
+    const cards=[{dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawIntroCard(c,t)}]
+      .concat(this.CASTE_CARDS.map(cd=>({dur:Cinematic.DUR, render:(c,t)=>Cinematic.drawCasteCard(c,cd,t)})));
     Cinematic.play(cards, skipped=>{ if(!skipped) this._beginSteps(); });
   },
   _beginSteps() {

@@ -4873,6 +4873,13 @@ window.addEventListener('blur', () => {
   if(Game.running && !escOpen && !goOpen && !vicOpen && !BreedMenu.active) openEsc();
 });
 
+// Persist the exact spot when the tab is hidden or the browser is closing, so
+// reopening resumes right where they left off (autosave otherwise runs ~every 5s).
+function saveOnExit(){ try{ if(Game.running) Game._saveGame(); }catch(e){} }
+window.addEventListener('beforeunload', saveOnExit);
+window.addEventListener('pagehide', saveOnExit);
+document.addEventListener('visibilitychange', () => { if(document.hidden) saveOnExit(); });
+
 // Android bridge hooks
 window.onGamePause=function(){Game.paused=true};
 window.onGameResume=function(){Game.paused=false};

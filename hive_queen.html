@@ -3435,7 +3435,10 @@ function buildRooms() {
   // The hive is a single path: every room has one entrance and one exit
   // (the first room only an exit, the Wasp Nest only an entrance).
   // All hand-authored portals are stripped and doorways re-placed.
-  const CHAIN=['0,0','0,-1','-1,0','1,-1','1,0','2,0','2,-1','2,1','1,1','3,0','0,1','-1,1','3,1','4,1','0,2','4,0','5,-1','5,0'];
+  // Proof-of-concept: a 12-room path (was 18). Keeps the early debut ramp
+  // through Hive Entrance (moth->wasp->robber->beetle->zombiefly->mite->hornet),
+  // then the Throne Approach gauntlet into the Wasp Nest boss.
+  const CHAIN=['0,0','0,-1','-1,0','1,-1','1,0','2,0','2,-1','2,1','1,1','3,0','5,-1','5,0'];
   const findFloor=(room,fromWest)=>{
     const W=room.rw,H=room.rh,cy=(H/2)|0;
     const step=fromWest?1:-1;
@@ -3461,6 +3464,9 @@ function buildRooms() {
     A.transitions.push({portalX:ex.x,portalY:ex.y,target:CHAIN[i+1],spawnX:(en.x+1)*C.TILE,spawnY:en.y*C.TILE});
     B.transitions.push({portalX:en.x,portalY:en.y,target:CHAIN[i],spawnX:(ex.x-1)*C.TILE,spawnY:ex.y*C.TILE});
   }
+  // Drop rooms not on the active chain so nothing off-path lingers (minimap,
+  // reachability assert, saves). Re-expanding is just a matter of the CHAIN.
+  Object.keys(World.rooms).forEach(k=>{ if(!CHAIN.includes(k)) delete World.rooms[k]; });
 }
 
 // ======================== MAIN GAME ========================

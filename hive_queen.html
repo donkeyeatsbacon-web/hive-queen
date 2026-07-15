@@ -374,9 +374,12 @@ const Input = {
   flush() { this.jp = {}; this.jr = {} }
 };
 Input.init();
-// Direct keydown listener for breed menu (bypasses Input system)
+// Direct keydown listener for breed menu (bypasses Input system).
+// Suppressed while a cinematic is playing so its Space presses page the
+// cinematic instead of secretly driving the menu behind it.
 window.addEventListener('keydown', e => {
-  if (typeof BreedMenu !== 'undefined' && BreedMenu.active) {
+  if (typeof BreedMenu !== 'undefined' && BreedMenu.active &&
+      !(typeof Cinematic !== 'undefined' && Cinematic.active)) {
     e.preventDefault();
     e.stopImmediatePropagation();
     BreedMenu._onKey(e.code);
@@ -1001,30 +1004,32 @@ const Cinematic = {
   // One card per breed-menu option: zoom in on its glyph and explain it + cost
   BREED_EFFECT: ['Breed brand-new drones.','+1% drone health.','+1% drone damage.','+1% drone armour.','+1% drone speed.','+1% your sting damage.','+1% your armour.','+1% breeding output.'],
   playBreedGuide(){
-    const cards=BreedMenu.labels.map((lb,i)=>{
-      const opt={icon:BreedMenu.icons[i], name:lb, color:BreedMenu.colors[i], effect:this.BREED_EFFECT[i],
-        cost:i===0?'Costs the WORKERS you invest to hatch them.':'Costs WORKERS now — most return after hatching.'};
-      return {dur:this.DUR, render:(c,t)=>this.drawUpgradeCard(c,t,opt)};
-    });
+    const cards=BreedMenu.labels.map((lb,i)=>({dur:this.DUR, render:(c,t)=>this.drawBreedZoom(c,t,i)}));
     this.play(cards);
   },
-  drawUpgradeCard(c, t, opt){
+  // Zoom the camera into one breed-menu option box at a time (over the real,
+  // dimmed menu) with its effect and cost. The game/menu is frozen meanwhile.
+  drawBreedZoom(c, t, i){
     const W=C.VIEW_W, H=C.VIEW_H, cx=W/2;
-    const ease=Math.min(1,t/16);
+    const ease=Math.min(1,t/14);
+    const col=BreedMenu.colors[i], icon=BreedMenu.icons[i], name=BreedMenu.labels[i];
     c.save();
-    c.fillStyle='rgba(6,4,2,0.94)'; c.fillRect(0,0,W,H);
+    c.fillStyle='rgba(6,4,2,0.88)'; c.fillRect(0,0,W,H);   // dim the real menu behind
     c.textAlign='center'; c.font='7px monospace'; c.fillStyle='#886622';
-    c.fillText('THE BREED MENU', cx, 22);
-    // colour halo + big zoomed glyph
-    c.globalAlpha=0.16*ease; c.fillStyle=opt.color; c.beginPath(); c.arc(cx,72,34,0,Math.PI*2); c.fill();
-    c.globalAlpha=0.45*ease; c.strokeStyle=opt.color; c.lineWidth=1; c.beginPath(); c.arc(cx,72,30,0,Math.PI*2); c.stroke();
-    c.globalAlpha=1;
-    c.fillStyle=opt.color; c.font='bold '+Math.round(30*(0.55+0.45*ease))+'px monospace';
-    c.fillText(opt.icon, cx, 84);
-    c.font='bold 12px monospace'; c.fillText(opt.name, cx, 116);
-    c.fillStyle='#ccb488'; c.font='7px monospace';
-    c.fillText(opt.effect, cx, 134);
-    c.fillStyle='#e6b84a'; c.fillText(opt.cost, cx, 148);
+    c.fillText('THE BREED MENU — WHAT EACH OPTION DOES', cx, 18);
+    // the option's box, zoomed in (grows from small toward full size)
+    const bw=232*(0.35+0.65*ease), bh=40*(0.35+0.65*ease), bx=cx-bw/2, by=64;
+    c.fillStyle='rgba(0,180,255,0.08)'; c.fillRect(bx,by,bw,bh);
+    c.strokeStyle=col; c.lineWidth=2; c.strokeRect(bx,by,bw,bh);
+    if(ease>0.45){
+      c.textAlign='left';
+      c.fillStyle=col; c.font='bold 22px monospace'; c.fillText(icon, bx+16, by+bh/2+8);
+      c.font='bold 13px monospace'; c.fillText(name, bx+48, by+bh/2+5);
+      c.textAlign='center';
+    }
+    c.fillStyle='#ddc699'; c.font='8px monospace'; c.fillText(this.BREED_EFFECT[i], cx, by+bh+22);
+    c.fillStyle='#e6b84a'; c.font='7px monospace';
+    c.fillText(i===0?'Costs the WORKERS you invest to hatch them.':'Costs WORKERS now — most return after hatching.', cx, by+bh+38);
     c.restore();
   }
 };
@@ -2581,23 +2586,19 @@ function buildRooms() {
       const cx=r0w/2,cy=r0h/2;
       return Math.pow((x-cx)/(r0w*0.47),2)+Math.pow((y-cy)/(r0h*0.47),2)<1;
     },(x,y) => {
-      // Throne dais where the Queen begins — ORNAMENTAL comb only (not harvestable),
-      // so the player has to fly across the chamber to reach real stores.
-      if(y>=15&&y<=17&&x>=8&&x<=12) return 7;
-      if(y===14&&(x===9||x===10||x===11)) return 7;
-      if(y===18&&(x===9||x===10||x===11)) return 7;
-      // Harvestable stores — center-right, ~20 tiles from the Queen's start
-      if(y>=15&&y<=17&&x>=29&&x<=33) return 4;   // honeycomb block
-      if(y===14&&(x===30||x===32)) return 4;
-      if(y===13&&(x===30||x===32)) return 9;     // royal jelly just above the honey
-      // Side comb clusters
+      // The Queen begins on open floor (tile 10,16) — no blocks underfoot.
+      // Harvestable stores sit at the BOTTOM of the chamber, far from the moth,
+      // so the player flies down and lets foragers gather.
+      if(y>=24&&y<=26&&x>=18&&x<=24) return 4;   // honeycomb block
+      if(y===22&&(x===20||x===22)) return 9;      // royal jelly just above the honey
+      // Side comb clusters (decorative)
       if((x===5||x===45)&&y>=14&&y<=18) return 7;
       if(y===8&&(x===20||x===30)) return 7;
-      if(y===24&&(x===20||x===30)) return 7;
+      if(y===24&&x===30) return 7;
       // Right-side ornamental comb (where the moth patrols — decorative)
       if(y>=4&&y<=6&&x>=38&&x<=42) return 7;
-      // Honey drips
-      if(y===28&&(x===14||x===36)) return 6;
+      // Honey drips (decorative)
+      if(y===28&&x===36) return 6;
       if(y===4&&x===25) return 6;
       // Portals — west, east, north, south
       if(x===3&&y===16) return 10;     // → -1,0

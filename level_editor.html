@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Hive Queen — Level Creator</title>
+<style>
+  :root{--gold:#ddaa00;--dim:#886622;--panel:#161009;--edge:rgba(180,140,20,0.35);}
+  *{box-sizing:border-box}
+  body{margin:0;background:#0a0806;color:#c8b488;font-family:'Segoe UI',system-ui,sans-serif;font-size:13px}
+  header{padding:10px 16px;border-bottom:1px solid var(--edge);display:flex;align-items:center;gap:14px;flex-wrap:wrap;background:#0d0a06}
+  header h1{font-size:16px;letter-spacing:3px;color:var(--gold);margin:0;font-weight:600}
+  .field{display:flex;align-items:center;gap:6px}
+  input,button,select{background:var(--panel);border:1px solid var(--edge);color:#e0c890;padding:5px 8px;border-radius:4px;font-size:12px}
+  input[type=number]{width:56px}
+  button{cursor:pointer;letter-spacing:1px}
+  button:hover{border-color:var(--gold);color:var(--gold)}
+  button.primary{background:rgba(180,140,20,0.18);color:var(--gold)}
+  .layout{display:flex;gap:14px;padding:14px;align-items:flex-start;flex-wrap:wrap}
+  .palette{width:210px;flex:0 0 auto}
+  .palette h3{font-size:11px;letter-spacing:2px;color:var(--dim);margin:14px 0 6px}
+  .brushes{display:grid;grid-template-columns:1fr 1fr;gap:5px}
+  .brush{display:flex;align-items:center;gap:7px;padding:6px 8px;border:1px solid transparent;border-radius:4px;cursor:pointer;background:var(--panel);font-size:11px}
+  .brush:hover{border-color:var(--edge)}
+  .brush.sel{border-color:var(--gold);background:rgba(180,140,20,0.15);color:var(--gold)}
+  .sw{width:16px;height:16px;border-radius:3px;flex:0 0 auto;border:1px solid rgba(0,0,0,0.4)}
+  .stage{flex:1 1 480px;min-width:340px}
+  .canvas-wrap{border:1px solid var(--edge);background:#0c0a06;overflow:auto;max-height:74vh;border-radius:4px}
+  canvas{display:block;image-rendering:pixelated;cursor:crosshair}
+  .hint{font-size:11px;color:var(--dim);margin:8px 2px;line-height:1.6}
+  .io{margin-top:12px}
+  .io textarea{width:100%;height:150px;background:#0c0a06;border:1px solid var(--edge);color:#b8a878;font-family:ui-monospace,Consolas,monospace;font-size:11px;border-radius:4px;padding:8px;resize:vertical}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+  .legend{font-size:11px;color:var(--dim);line-height:1.7;margin-top:10px}
+  code{color:#e0c890;background:#0c0a06;padding:1px 4px;border-radius:3px}
+  .count{color:var(--gold)}
+</style>
+</head>
+<body>
+<header>
+  <h1>🐝 HIVE QUEEN — LEVEL CREATOR</h1>
+  <div class="field">Name <input id="name" value="New Chamber" style="width:150px"></div>
+  <div class="field">W <input id="rw" type="number" min="8" max="80" value="30"></div>
+  <div class="field">H <input id="rh" type="number" min="8" max="60" value="20"></div>
+  <button id="resize">Resize</button>
+  <button id="border">Wall border</button>
+  <button id="ellipse">Oval walls</button>
+  <button id="clear">Clear</button>
+  <span style="margin-left:auto;color:var(--dim)">tiles: <span class="count" id="stat"></span></span>
+</header>
+
+<div class="layout">
+  <div class="palette">
+    <h3>TILES</h3>
+    <div class="brushes" id="tileBrushes"></div>
+    <h3>ENEMIES</h3>
+    <div class="brushes" id="enemyBrushes"></div>
+    <div class="legend">
+      <b style="color:var(--gold)">Left-drag</b> paints · <b style="color:var(--gold)">Right-drag</b> erases to floor.<br>
+      Enemies drop on click (right-click removes).<br>
+      <b style="color:#e0a020">Honeycomb</b> &amp; <b style="color:#b070e0">royal jelly</b> are harvestable by foragers.<br>
+      <b style="color:#e8c040">Portals</b> are entrances/exits.
+    </div>
+  </div>
+
+  <div class="stage">
+    <div class="canvas-wrap"><canvas id="grid"></canvas></div>
+    <div class="hint" id="coords">—</div>
+
+    <div class="io">
+      <div class="row">
+        <button class="primary" id="copyJs">Copy room code</button>
+        <button id="dlJson">Download .json</button>
+        <button id="loadFile">Import .json…</button>
+        <input type="file" id="file" accept=".json" style="display:none">
+        <button id="importText">Load from box ↓</button>
+      </div>
+      <textarea id="out" spellcheck="false" placeholder="Room code / JSON appears here. Paste a saved .json here and press &quot;Load from box&quot; to edit it."></textarea>
+      <div class="legend" id="usage"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+'use strict';
+const T = 16; // engine tile size (C.TILE)
+
+// Tile palette — ids match the game engine (Spr.tile / Phys.solid)
+const TILES = [
+  {id:0,  key:'floor',  name:'Floor',   color:'#171008'},
+  {id:1,  key:'wall',   name:'Wall',    color:'#5a4820', solid:true},
+  {id:7,  key:'pillar', name:'Pillar',  color:'#3e3018', solid:true},
+  {id:3,  key:'spike',  name:'Spikes',  color:'#7a2a18', hazard:true},
+  {id:11, key:'water',  name:'Water',   color:'#245a86'},
+  {id:6,  key:'debris', name:'Debris',  color:'#241a0a'},
+  {id:4,  key:'honey',  name:'Honeycomb',color:'#e0a020', harvest:true},
+  {id:9,  key:'jelly',  name:'Royal Jelly',color:'#9a4ecc', harvest:true},
+  {id:10, key:'portal', name:'Portal',  color:'#0c0a06', portal:true},
+];
+const TILE_BY_ID = {}; TILES.forEach(t=>TILE_BY_ID[t.id]=t);
+
+// Placeable enemies — types match Enemy.TYPES
+const ENEMIES = [
+  {type:'moth',      letter:'M', color:'#d8d0b0', name:'Wax Moth'},
+  {type:'wasp',      letter:'W', color:'#e8d020', name:'Yellow Jacket'},
+  {type:'hornet',    letter:'H', color:'#e88020', name:'Giant Hornet'},
+  {type:'mite',      letter:'V', color:'#b05038', name:'Varroa Mite'},
+  {type:'beetle',    letter:'B', color:'#707070', name:'Hive Beetle'},
+  {type:'robber',    letter:'R', color:'#d0a828', name:'Robber Bee'},
+  {type:'zombiefly', letter:'Z', color:'#68b068', name:'Zombie Fly'},
+];
+
+let CELL = 24; // on-screen px per tile
+const state = { name:'New Chamber', W:30, H:20, tiles:[], enemies:[] };
+let brush = {kind:'tile', id:1};
+const cv = document.getElementById('grid'), c = cv.getContext('2d');
+
+// ---- room helpers ----
+function blankRoom(W,H){ const t=[]; for(let y=0;y<H;y++){const r=[]; for(let x=0;x<W;x++) r.push(x===0||y===0||x===W-1||y===H-1?1:0); t.push(r);} return t; }
+function newRoom(W,H){ state.W=W; state.H=H; state.tiles=blankRoom(W,H); state.enemies=[]; fit(); render(); refreshOut(); }
+function inBounds(x,y){ return x>=0&&y>=0&&x<state.W&&y<state.H; }
+function enemyAt(x,y){ return state.enemies.findIndex(e=>e.tx===x&&e.ty===y); }
+
+function fit(){
+  CELL = Math.max(10, Math.min(28, Math.floor(Math.min(960/state.W, 640/state.H))));
+  cv.width = state.W*CELL; cv.height = state.H*CELL;
+}
+
+// ---- rendering ----
+function render(){
+  c.clearRect(0,0,cv.width,cv.height);
+  for(let y=0;y<state.H;y++) for(let x=0;x<state.W;x++) drawCell(x,y,state.tiles[y][x]);
+  state.enemies.forEach(drawEnemy);
+  // grid
+  c.strokeStyle='rgba(120,90,30,0.14)'; c.lineWidth=1;
+  for(let x=0;x<=state.W;x++){ c.beginPath(); c.moveTo(x*CELL+0.5,0); c.lineTo(x*CELL+0.5,cv.height); c.stroke(); }
+  for(let y=0;y<=state.H;y++){ c.beginPath(); c.moveTo(0,y*CELL+0.5); c.lineTo(cv.width,y*CELL+0.5); c.stroke(); }
+  document.getElementById('stat').textContent = state.W+'×'+state.H+'  ·  '+state.enemies.length+' enemies';
+}
+function hex(cx,cy,r){ c.beginPath(); for(let i=0;i<6;i++){const a=Math.PI/3*i-Math.PI/6; c[i?'lineTo':'moveTo'](cx+Math.cos(a)*r,cy+Math.sin(a)*r);} c.closePath(); }
+function drawCell(x,y,id){
+  const t=TILE_BY_ID[id]||TILE_BY_ID[0], px=x*CELL, py=y*CELL, m=CELL/2;
+  c.fillStyle=t.color; c.fillRect(px,py,CELL,CELL);
+  if(t.solid){ c.strokeStyle='rgba(0,0,0,0.35)'; c.lineWidth=1; hex(px+m,py+m,m*0.6); c.stroke(); }
+  else if(t.harvest && id===4){ c.fillStyle='rgba(255,235,150,0.85)'; hex(px+m,py+m,m*0.5); c.fill(); }
+  else if(t.harvest && id===9){ c.fillStyle='rgba(235,210,255,0.9)'; c.beginPath(); c.arc(px+m,py+m+1,m*0.42,0,7); c.fill();
+    c.beginPath(); c.moveTo(px+m,py+m-m*0.6); c.lineTo(px+m-m*0.35,py+m); c.lineTo(px+m+m*0.35,py+m); c.fill(); }
+  else if(t.hazard){ c.fillStyle='rgba(220,90,50,0.9)'; for(let i=0;i<3;i++){const sx=px+2+i*(CELL-4)/3; c.beginPath(); c.moveTo(sx,py+CELL-2); c.lineTo(sx+(CELL-4)/6,py+CELL*0.35); c.lineTo(sx+(CELL-4)/3,py+CELL-2); c.fill();} }
+  else if(id===11){ c.strokeStyle='rgba(120,190,240,0.6)'; c.lineWidth=1.5; c.beginPath(); c.moveTo(px+2,py+m); c.quadraticCurveTo(px+m,py+m-3,px+CELL-2,py+m); c.stroke(); }
+  else if(t.portal){ c.strokeStyle='#e8c040'; c.lineWidth=2; hex(px+m,py+m,m*0.62); c.stroke(); c.fillStyle='rgba(230,190,60,0.25)'; c.beginPath(); c.arc(px+m,py+m,m*0.3,0,7); c.fill(); }
+  else if(id===6){ c.fillStyle='rgba(120,90,40,0.5)'; c.fillRect(px+m-2,py+CELL-4,4,2); c.fillRect(px+3,py+CELL-3,2,2); }
+}
+function drawEnemy(e){
+  const en=ENEMIES.find(x=>x.type===e.type); if(!en) return;
+  const px=e.tx*CELL+CELL/2, py=e.ty*CELL+CELL/2, r=CELL*0.36;
+  c.beginPath(); c.arc(px,py,r,0,7); c.fillStyle=en.color; c.fill();
+  c.lineWidth=1.5; c.strokeStyle='rgba(0,0,0,0.55)'; c.stroke();
+  c.fillStyle='#1a1206'; c.font='bold '+Math.round(CELL*0.5)+'px monospace'; c.textAlign='center'; c.textBaseline='middle';
+  c.fillText(en.letter,px,py+1);
+}
+
+// ---- palette UI ----
+function buildPalette(){
+  const tb=document.getElementById('tileBrushes'); tb.innerHTML='';
+  TILES.forEach(t=>{ const el=document.createElement('div'); el.className='brush'+(brush.kind==='tile'&&brush.id===t.id?' sel':'');
+    el.innerHTML=`<span class="sw" style="background:${t.color}"></span>${t.name}`;
+    el.onclick=()=>{ brush={kind:'tile',id:t.id}; buildPalette(); }; tb.appendChild(el); });
+  const eb=document.getElementById('enemyBrushes'); eb.innerHTML='';
+  ENEMIES.forEach(en=>{ const el=document.createElement('div'); el.className='brush'+(brush.kind==='enemy'&&brush.type===en.type?' sel':'');
+    el.innerHTML=`<span class="sw" style="background:${en.color}"></span>${en.name}`;
+    el.onclick=()=>{ brush={kind:'enemy',type:en.type}; buildPalette(); }; eb.appendChild(el); });
+}
+
+// ---- painting ----
+let painting=false, eraseMode=false;
+function cellFromEvent(ev){ const r=cv.getBoundingClientRect(); return {x:Math.floor((ev.clientX-r.left)/CELL), y:Math.floor((ev.clientY-r.top)/CELL)}; }
+function paint(x,y,erase){
+  if(!inBounds(x,y)) return;
+  if(erase){ state.tiles[y][x]=0; const i=enemyAt(x,y); if(i>=0) state.enemies.splice(i,1); return; }
+  if(brush.kind==='tile'){ state.tiles[y][x]=brush.id; }
+  else { const i=enemyAt(x,y); if(i>=0) state.enemies.splice(i,1); state.enemies.push({type:brush.type,tx:x,ty:y}); }
+}
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+cv.addEventListener('mousedown',e=>{ e.preventDefault(); painting=true; eraseMode=(e.button===2);
+  const {x,y}=cellFromEvent(e); paint(x,y,eraseMode); render(); refreshOut(); });
+cv.addEventListener('mousemove',e=>{ const {x,y}=cellFromEvent(e);
+  document.getElementById('coords').textContent = inBounds(x,y)?`tile (${x}, ${y})  ·  pixel (${x*T}, ${y*T})`:'—';
+  if(painting && brush.kind==='tile') { paint(x,y,eraseMode); render(); } // drag paints tiles only
+  else if(painting && eraseMode){ paint(x,y,true); render(); } });
+window.addEventListener('mouseup',()=>{ if(painting){ painting=false; refreshOut(); } });
+
+// ---- export / import ----
+function exportRoom(){
+  const enemies = state.enemies.map(e=>({ type:e.type, x:e.tx*T, y:e.ty*T,
+    patrolL:Math.max(1,e.tx-6)*T, patrolR:Math.min(state.W-2,e.tx+6)*T }));
+  const tilesStr = state.tiles.map(r=>'    ['+r.join(',')+']').join(',\n');
+  const enemStr = enemies.length? enemies.map(e=>`    {type:'${e.type}',x:${e.x},y:${e.y},patrolL:${e.patrolL},patrolR:${e.patrolR}}`).join(',\n') : '';
+  const js =
+`World.rooms['KEY'] = {              // <- pick a unique grid key, e.g. '6,0'
+  name: ${JSON.stringify(state.name)}, rw: ${state.W}, rh: ${state.H},
+  tiles: [
+${tilesStr}
+  ],
+  enemies: [
+${enemStr}
+  ],
+  transitions: []                    // left to the linear-hive chain (see notes)
+};`;
+  const json = JSON.stringify({name:state.name,rw:state.W,rh:state.H,tiles:state.tiles,enemies:state.enemies});
+  return {js,json};
+}
+function refreshOut(){ document.getElementById('out').value = exportRoom().js; }
+function loadData(d){
+  if(!d||!Array.isArray(d.tiles)) throw new Error('bad data');
+  state.name=d.name||'Imported'; state.W=d.rw||d.tiles[0].length; state.H=d.rh||d.tiles.length;
+  state.tiles=d.tiles.map(r=>r.slice());
+  state.enemies=(d.enemies||[]).map(e=> ('tx'in e)?{type:e.type,tx:e.tx,ty:e.ty}:{type:e.type,tx:Math.round((e.x||0)/T),ty:Math.round((e.y||0)/T)});
+  document.getElementById('name').value=state.name; document.getElementById('rw').value=state.W; document.getElementById('rh').value=state.H;
+  fit(); render(); refreshOut();
+}
+
+// ---- controls ----
+document.getElementById('name').oninput=e=>{ state.name=e.target.value; refreshOut(); };
+document.getElementById('resize').onclick=()=>{
+  const W=Math.max(8,Math.min(80,+document.getElementById('rw').value||30));
+  const H=Math.max(8,Math.min(60,+document.getElementById('rh').value||20));
+  const old=state.tiles, oW=state.W, oH=state.H; state.W=W; state.H=H;
+  state.tiles=blankRoom(W,H);
+  for(let y=0;y<Math.min(H,oH);y++) for(let x=0;x<Math.min(W,oW);x++) state.tiles[y][x]=old[y][x];
+  state.enemies=state.enemies.filter(e=>e.tx<W&&e.ty<H);
+  fit(); render(); refreshOut();
+};
+document.getElementById('border').onclick=()=>{ for(let x=0;x<state.W;x++){state.tiles[0][x]=1;state.tiles[state.H-1][x]=1;} for(let y=0;y<state.H;y++){state.tiles[y][0]=1;state.tiles[y][state.W-1]=1;} render(); refreshOut(); };
+document.getElementById('ellipse').onclick=()=>{ const cx=(state.W-1)/2, cy=(state.H-1)/2;
+  for(let y=0;y<state.H;y++) for(let x=0;x<state.W;x++){ const inside=Math.pow((x-cx)/(state.W*0.47),2)+Math.pow((y-cy)/(state.H*0.47),2)<1;
+    if(!inside) state.tiles[y][x]=1; else if(state.tiles[y][x]===1) state.tiles[y][x]=0; }
+  render(); refreshOut(); };
+document.getElementById('clear').onclick=()=>{ if(confirm('Clear the whole room?')) newRoom(state.W,state.H); };
+document.getElementById('copyJs').onclick=()=>{ const {js}=exportRoom(); navigator.clipboard.writeText(js).then(()=>flash('copyJs','Copied!')); };
+document.getElementById('dlJson').onclick=()=>{ const {json}=exportRoom(); const b=new Blob([json],{type:'application/json'});
+  const a=document.createElement('a'); a.href=URL.createObjectURL(b); a.download=(state.name||'room').replace(/\s+/g,'_').toLowerCase()+'.json'; a.click(); };
+document.getElementById('loadFile').onclick=()=>document.getElementById('file').click();
+document.getElementById('file').onchange=e=>{ const f=e.target.files[0]; if(!f) return; const r=new FileReader();
+  r.onload=()=>{ try{ loadData(JSON.parse(r.result)); }catch(err){ alert('Could not read that file.'); } }; r.readAsText(f); };
+document.getElementById('importText').onclick=()=>{ try{ loadData(JSON.parse(document.getElementById('out').value)); }catch(err){ alert('Paste a valid room .json in the box first.'); } };
+function flash(id,txt){ const b=document.getElementById(id), o=b.textContent; b.textContent=txt; setTimeout(()=>b.textContent=o,1200); }
+
+document.getElementById('usage').innerHTML =
+  'To use a room in the game: paste the <code>Copy room code</code> block into <code>buildRooms()</code> in <code>hive_queen.html</code>, '+
+  'then add its key to the <code>CHAIN</code> array — the linear hive auto-places the entrance/exit doorways and wires it into the path. '+
+  '(Any portal tiles you paint are optional; the chain manages connectivity.) Save the <code>.json</code> to re-open and edit a room here later.';
+
+// init
+newRoom(30,20);
+buildPalette();
+</script>
+</body>
+</html>

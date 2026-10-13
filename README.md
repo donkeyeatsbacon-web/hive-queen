@@ -8,7 +8,17 @@ Beyond the core loop, the game includes drone **castes**, a **squad command** sy
 
 ```
 hive-queen/
-├── hive_queen.html              # Complete playable game (single HTML file)
+├── hive_queen.html              # Page markup; loads src/main.js
+├── level_editor.html            # Standalone visual room editor
+├── src/
+│   ├── main.js                  # Game logic not yet split out (being modularized)
+│   ├── style.css
+│   ├── config.js                # C constants
+│   ├── platform/                # canvas, native bridge (save/load/vibrate)
+│   ├── audio/                   # procedural sfx + ambient music
+│   ├── core/                    # input, particles, physics
+│   └── render/                  # sprite drawing
+├── vite.config.js               # Dev server + single-file build
 ├── ROADMAP.txt                  # Expansion & improvement roadmap
 └── README.md
 ```
@@ -275,12 +285,16 @@ Breeding takes ~4 seconds (240 frames). The corpse visually fades during incubat
 
 ## Quick Start
 
-**Browser:** Open `hive_queen.html` in any browser. This is the only supported
-way to play today.
+**Browser:** `npm install`, then `npm run dev` and open the printed URL
+(`/hive_queen.html`). The source uses ES modules, so opening `hive_queen.html`
+straight from disk won't work.
+
+**Single shareable file:** `npm run build` writes `dist/hive_queen.html`, a
+self-contained copy of the game that runs by just opening it in any browser.
 
 **Android (planned, not yet implemented):** A native C++/Android port is on the
 roadmap (item 5.6) but has not been built. The `cpp/` and `android/` sources it
 would require do not exist yet. The intended flows once the port lands:
 
-- **Android Studio (WebView):** Copy `hive_queen.html` to `assets/`, use `WebViewGameActivity` as launcher. Set orientation to landscape.
+- **Android Studio (WebView):** Copy the built `dist/hive_queen.html` to `assets/`, use `WebViewGameActivity` as launcher. Set orientation to landscape.
 - **Android Studio (NDK):** Copy `cpp/` to `src/main/cpp/`, implement `AndroidRenderer` for your graphics API, use `NativeGameActivity`.

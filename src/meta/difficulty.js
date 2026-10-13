@@ -1,6 +1,3 @@
-// TODO(module split): import from its own module once extracted
-import { refreshDiffUI } from '../main.js';
-
 // ======================== DIFFICULTY ========================
 export const Difficulty = {
   mode: 'queen',
@@ -14,7 +11,6 @@ export const Difficulty = {
     if(!this.DEFS[m]) return;
     this.mode = m;
     try { localStorage.setItem('hive_queen_difficulty', m) } catch(e) {}
-    refreshDiffUI();
   },
   load() { try { const m = localStorage.getItem('hive_queen_difficulty'); if (m && this.DEFS[m]) this.mode = m } catch(e) {} }
 };

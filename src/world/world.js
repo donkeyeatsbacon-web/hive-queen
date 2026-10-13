@@ -5,9 +5,8 @@ import { Boss } from '../entities/boss.js';
 import { Enemy } from '../entities/enemy.js';
 import { Robber } from '../entities/robber.js';
 import { ZombieFly } from '../entities/zombieFly.js';
+import { Game } from '../game/game.js';
 import { Difficulty } from '../meta/difficulty.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== WORLD ========================
 export const World = {

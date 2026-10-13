@@ -1,9 +1,8 @@
 import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
 import { Enemy } from '../entities/enemy.js';
+import { Game } from '../game/game.js';
 import { Bridge } from '../platform/bridge.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== WAVE SYSTEM ========================
 export const Waves = {

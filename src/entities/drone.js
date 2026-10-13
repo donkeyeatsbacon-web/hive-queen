@@ -1,9 +1,8 @@
 import { C } from '../config.js';
+import { Game } from '../game/game.js';
 import { Cinematic } from '../story/cinematic.js';
 import { DroneStats } from '../swarm/droneStats.js';
 import { STANCES } from '../swarm/stances.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== ENTITIES ========================
 

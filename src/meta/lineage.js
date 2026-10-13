@@ -1,6 +1,5 @@
+import { Game } from '../game/game.js';
 import { Difficulty } from './difficulty.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== ROYAL LINEAGE (meta-progression) ========================
 // Persistent across runs — its own storage key, untouched by Bridge.clear().

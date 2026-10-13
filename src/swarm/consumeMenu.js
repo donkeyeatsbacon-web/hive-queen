@@ -2,9 +2,8 @@ import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
 import { Input } from '../core/input.js';
 import { Drone } from '../entities/drone.js';
+import { Game } from '../game/game.js';
 import { Tutorial } from '../story/tutorial.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== CONSUME MENU ========================
 // Popped when the queen eats a drone: pick which available caste to spend.

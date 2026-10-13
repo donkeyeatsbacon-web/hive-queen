@@ -1,9 +1,8 @@
 import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
 import { Phys } from '../core/physics.js';
+import { Game } from '../game/game.js';
 import { Enemy } from './enemy.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== BOSS: THE HORNET QUEEN ========================
 export class Boss extends Enemy {

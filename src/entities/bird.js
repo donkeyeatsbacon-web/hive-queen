@@ -1,9 +1,8 @@
 import { Sfx } from '../audio/sfx.js';
+import { Game } from '../game/game.js';
 import { Bestiary } from '../meta/bestiary.js';
 import { Bridge } from '../platform/bridge.js';
 import { DroneStats } from '../swarm/droneStats.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== BEE-EATER BIRD ========================
 // A predator from above in open-air rooms. A growing shadow telegraphs

@@ -1,6 +1,5 @@
 import { C } from '../config.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
+import { Game } from '../game/game.js';
 
 // ======================== PHYSICS ========================
 export const Phys = {

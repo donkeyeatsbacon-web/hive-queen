@@ -2,12 +2,11 @@ import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
 import { Input } from '../core/input.js';
 import { Drone } from '../entities/drone.js';
+import { Game } from '../game/game.js';
 import { Bestiary } from '../meta/bestiary.js';
 import { Spr } from '../render/sprites.js';
 import { BreedMenu } from '../swarm/breedMenu.js';
 import { Tutorial } from './tutorial.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== CINEMATIC CARDS ========================
 // A reusable frozen card sequence (the caste showcase, the drone-cap

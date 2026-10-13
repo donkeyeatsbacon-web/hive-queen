@@ -1,9 +1,8 @@
 import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
+import { Game } from '../game/game.js';
 import { Difficulty } from '../meta/difficulty.js';
 import { Zombie } from './zombieFly.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 export class Corpse {
   constructor(x,y,type,elite) {

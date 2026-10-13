@@ -2,14 +2,13 @@ import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
 import { Input } from '../core/input.js';
 import { Drone } from '../entities/drone.js';
+import { Game } from '../game/game.js';
 import { Bestiary } from '../meta/bestiary.js';
 import { Bridge } from '../platform/bridge.js';
 import { Spr } from '../render/sprites.js';
 import { Cinematic } from '../story/cinematic.js';
 import { Tutorial } from '../story/tutorial.js';
 import { DroneStats } from './droneStats.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== BREED MENU ========================
 export const BreedMenu = {

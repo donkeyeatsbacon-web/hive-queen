@@ -1,9 +1,8 @@
 import { Sfx } from '../audio/sfx.js';
 import { C } from '../config.js';
+import { Game } from '../game/game.js';
 import { Spr } from '../render/sprites.js';
 import { Cinematic } from './cinematic.js';
-// TODO(module split): import from its own module once extracted
-import { Game } from '../main.js';
 
 // ======================== TUTORIAL (first run only) ========================
 // Opens with a frozen caste showcase (via Cinematic), then hands off to the

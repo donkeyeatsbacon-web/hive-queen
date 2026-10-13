@@ -9,7 +9,7 @@ Beyond the core loop, the game includes drone **castes**, a **squad command** sy
 ```
 hive-queen/
 ├── hive_queen.html              # Page markup; loads src/main.js
-├── level_editor.html            # Standalone visual room editor
+├── level_editor.html            # Visual room editor (saves rooms into src/ under npm run dev)
 ├── archive/                     # Old standalone variants, kept for reference (not built)
 ├── src/
 │   ├── main.js                  # Boot, fixed-timestep game loop, dev room check
@@ -29,6 +29,7 @@ hive-queen/
 │   │   └── update/              # Game.update() phases, run in order each tick
 │   └── ui/                      # title, pause menu + panels, game over, victory, lineage
 ├── vite.config.js               # Dev server + single-file build
+├── tools/vite-room-writer.js    # Dev-only endpoint the level editor saves through
 ├── ROADMAP.txt                  # Expansion & improvement roadmap
 └── README.md
 ```
@@ -298,6 +299,12 @@ Breeding takes ~4 seconds (240 frames). The corpse visually fades during incubat
 **Browser:** `npm install`, then `npm run dev` and open the printed URL
 (`/hive_queen.html`). The source uses ES modules, so opening `hive_queen.html`
 straight from disk won't work.
+
+**Level editor:** with `npm run dev` running, open `/level_editor.html`. *Save to game*
+writes the room to `src/world/rooms/<name>.js` and lists it in `rooms/index.js`;
+*Open game room* loads any existing room as a starting point. To put a room on
+the path, add its key to `CHAIN` in `src/world/buildRooms.js`. The editor never
+overwrites hand-written rooms, only ones it created.
 
 **Single shareable file:** `npm run build` writes `dist/hive_queen.html`, a
 self-contained copy of the game that runs by just opening it in any browser.

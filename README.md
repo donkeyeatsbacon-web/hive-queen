@@ -11,13 +11,19 @@ hive-queen/
 ├── hive_queen.html              # Page markup; loads src/main.js
 ├── level_editor.html            # Standalone visual room editor
 ├── src/
-│   ├── main.js                  # Game logic not yet split out (being modularized)
+│   ├── main.js                  # Game object, menus/UI, game loop (still being modularized)
 │   ├── style.css
 │   ├── config.js                # C constants
 │   ├── platform/                # canvas, native bridge (save/load/vibrate)
 │   ├── audio/                   # procedural sfx + ambient music
 │   ├── core/                    # input, particles, physics
-│   └── render/                  # sprite drawing
+│   ├── render/                  # sprite drawing
+│   ├── meta/                    # royal lineage, difficulty, bestiary
+│   ├── story/                   # cinematic cards, tutorial
+│   ├── swarm/                   # stances, drone stats, breed + consume menus
+│   ├── entities/                # drone, corpse, pickup, enemy + robber/zombie/bird/boss
+│   └── world/                   # world, waves, buildRooms (linear CHAIN)
+│       └── rooms/               # one file per room, listed in rooms/index.js
 ├── vite.config.js               # Dev server + single-file build
 ├── ROADMAP.txt                  # Expansion & improvement roadmap
 └── README.md

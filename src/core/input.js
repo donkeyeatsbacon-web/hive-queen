@@ -1,5 +1,5 @@
-// TODO(module split): import from its own module once extracted
-import { BreedMenu, Cinematic } from '../main.js';
+import { Cinematic } from '../story/cinematic.js';
+import { BreedMenu } from '../swarm/breedMenu.js';
 
 // ======================== INPUT ========================
 export const Input = {

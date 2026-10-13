@@ -1,6 +1,5 @@
 import { C } from '../config.js';
-// TODO(module split): import from its own module once extracted
-import { Drone } from '../main.js';
+import { Drone } from '../entities/drone.js';
 
 // ======================== SPRITE DRAWING ========================
 export const Spr = {

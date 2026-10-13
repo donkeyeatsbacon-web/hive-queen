@@ -246,8 +246,9 @@ document.getElementById('importText').onclick=()=>{ try{ loadData(JSON.parse(doc
 function flash(id,txt){ const b=document.getElementById(id), o=b.textContent; b.textContent=txt; setTimeout(()=>b.textContent=o,1200); }
 
 document.getElementById('usage').innerHTML =
-  'To use a room in the game: paste the <code>Copy room code</code> block into <code>buildRooms()</code> in <code>src/main.js</code>, '+
-  'then add its key to the <code>CHAIN</code> array — the linear hive auto-places the entrance/exit doorways and wires it into the path. '+
+  'To use a room in the game: create a file in <code>src/world/rooms/</code> (copy an existing room file as a template), '+
+  'paste the <code>Copy room code</code> object into its <code>build()</code> and set its <code>key</code>, list it in <code>rooms/index.js</code>, '+
+  'then add its key to the <code>CHAIN</code> array in <code>src/world/buildRooms.js</code> — the linear hive auto-places the entrance/exit doorways and wires it into the path. '+
   '(Any portal tiles you paint are optional; the chain manages connectivity.) Save the <code>.json</code> to re-open and edit a room here later.';
 
 // init

@@ -4,7 +4,7 @@
     {
       "name": "hive-queen",
       "runtimeExecutable": "bash",
-      "runtimeArgs": ["-c", "python3 -m http.server \"$PORT\""],
+      "runtimeArgs": ["-c", "npx vite --port \"$PORT\" --strictPort"],
       "port": 8643,
       "autoPort": true
     }

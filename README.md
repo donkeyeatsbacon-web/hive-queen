@@ -10,6 +10,7 @@ Beyond the core loop, the game includes drone **castes**, a **squad command** sy
 hive-queen/
 ├── hive_queen.html              # Page markup; loads src/main.js
 ├── level_editor.html            # Standalone visual room editor
+├── archive/                     # Old standalone variants, kept for reference (not built)
 ├── src/
 │   ├── main.js                  # Boot, fixed-timestep game loop, dev room check
 │   ├── style.css
